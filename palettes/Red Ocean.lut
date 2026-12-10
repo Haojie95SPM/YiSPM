@@ -1,0 +1,72 @@
+YiSPM palette file
+Format version: 1
+Palette mode: Continuous
+
+[Blue Info]
+
+    Control Point 0: (0 , 176)
+    Control Point 1: (18 , 178)
+    Control Point 2: (36 , 180)
+    Control Point 3: (55 , 182)
+    Control Point 4: (73 , 184)
+    Control Point 5: (91 , 186)
+    Control Point 6: (109 , 189)
+    Control Point 7: (128 , 191)
+    Control Point 8: (146 , 193)
+    Control Point 9: (164 , 195)
+    Control Point 10: (182 , 198)
+    Control Point 11: (200 , 200)
+    Control Point 12: (219 , 202)
+    Control Point 13: (237 , 204)
+    Control Point 14: (255 , 206)
+    Number of Control Points: 15
+
+[Green Info]
+
+    Control Point 0: (0 , 189)
+    Control Point 1: (18 , 189)
+    Control Point 2: (36 , 190)
+    Control Point 3: (55 , 191)
+    Control Point 4: (73 , 191)
+    Control Point 5: (91 , 192)
+    Control Point 6: (109 , 193)
+    Control Point 7: (128 , 193)
+    Control Point 8: (146 , 194)
+    Control Point 9: (164 , 195)
+    Control Point 10: (182 , 196)
+    Control Point 11: (200 , 196)
+    Control Point 12: (219 , 197)
+    Control Point 13: (237 , 198)
+    Control Point 14: (255 , 198)
+    Number of Control Points: 15
+
+[Palette Generation Settings]
+
+    Derivate Mode for the last blue Point: Automatic
+    Derivate Mode for the last green Point: Automatic
+    Derivate Mode for the last red Point: Automatic
+    Is there a particular palette index colored?: No
+    Smooth Blue: No
+    Smooth Green: No
+    Smooth Red: No
+
+[Red Info]
+
+    Control Point 0: (0 , 226)
+    Control Point 1: (18 , 217)
+    Control Point 2: (36 , 207)
+    Control Point 3: (55 , 198)
+    Control Point 4: (73 , 188)
+    Control Point 5: (91 , 178)
+    Control Point 6: (109 , 169)
+    Control Point 7: (128 , 159)
+    Control Point 8: (146 , 149)
+    Control Point 9: (164 , 140)
+    Control Point 10: (182 , 130)
+    Control Point 11: (200 , 120)
+    Control Point 12: (219 , 111)
+    Control Point 13: (237 , 101)
+    Control Point 14: (255 , 91)
+    Number of Control Points: 15
+
+[Header end]

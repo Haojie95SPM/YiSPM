@@ -1,0 +1,72 @@
+YiSPM palette file
+Format version: 1
+Palette mode: Continuous
+
+[Blue Info]
+
+    Control Point 0: (0 , 247)
+    Control Point 1: (18 , 248)
+    Control Point 2: (36 , 243)
+    Control Point 3: (55 , 224)
+    Control Point 4: (73 , 167)
+    Control Point 5: (91 , 109)
+    Control Point 6: (109 , 54)
+    Control Point 7: (128 , 8)
+    Control Point 8: (146 , 17)
+    Control Point 9: (164 , 31)
+    Control Point 10: (182 , 50)
+    Control Point 11: (200 , 78)
+    Control Point 12: (219 , 104)
+    Control Point 13: (237 , 136)
+    Control Point 14: (255 , 180)
+    Number of Control Points: 15
+
+[Green Info]
+
+    Control Point 0: (0 , 196)
+    Control Point 1: (18 , 175)
+    Control Point 2: (36 , 149)
+    Control Point 3: (55 , 117)
+    Control Point 4: (73 , 79)
+    Control Point 5: (91 , 48)
+    Control Point 6: (109 , 24)
+    Control Point 7: (128 , 8)
+    Control Point 8: (146 , 29)
+    Control Point 9: (164 , 57)
+    Control Point 10: (182 , 92)
+    Control Point 11: (200 , 132)
+    Control Point 12: (219 , 183)
+    Control Point 13: (237 , 227)
+    Control Point 14: (255 , 255)
+    Number of Control Points: 15
+
+[Palette Generation Settings]
+
+    Derivate Mode for the last blue Point: Automatic
+    Derivate Mode for the last green Point: Automatic
+    Derivate Mode for the last red Point: Automatic
+    Is there a particular palette index colored?: No
+    Smooth Blue: No
+    Smooth Green: No
+    Smooth Red: No
+
+[Red Info]
+
+    Control Point 0: (0 , 128)
+    Control Point 1: (18 , 91)
+    Control Point 2: (36 , 57)
+    Control Point 3: (55 , 27)
+    Control Point 4: (73 , 6)
+    Control Point 5: (91 , 1)
+    Control Point 6: (109 , 3)
+    Control Point 7: (128 , 8)
+    Control Point 8: (146 , 30)
+    Control Point 9: (164 , 55)
+    Control Point 10: (182 , 84)
+    Control Point 11: (200 , 120)
+    Control Point 12: (219 , 152)
+    Control Point 13: (237 , 182)
+    Control Point 14: (255 , 210)
+    Number of Control Points: 15
+
+[Header end]

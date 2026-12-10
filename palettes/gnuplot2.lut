@@ -1,0 +1,72 @@
+YiSPM palette file
+Format version: 1
+Palette mode: Continuous
+
+[Blue Info]
+
+    Control Point 0: (0 , 255)
+    Control Point 1: (18 , 182)
+    Control Point 2: (36 , 109)
+    Control Point 3: (55 , 36)
+    Control Point 4: (73 , 0)
+    Control Point 5: (91 , 0)
+    Control Point 6: (109 , 4)
+    Control Point 7: (128 , 41)
+    Control Point 8: (146 , 77)
+    Control Point 9: (164 , 114)
+    Control Point 10: (182 , 150)
+    Control Point 11: (200 , 187)
+    Control Point 12: (219 , 223)
+    Control Point 13: (237 , 228)
+    Control Point 14: (255 , 0)
+    Number of Control Points: 15
+
+[Green Info]
+
+    Control Point 0: (0 , 255)
+    Control Point 1: (18 , 255)
+    Control Point 2: (36 , 255)
+    Control Point 3: (55 , 255)
+    Control Point 4: (73 , 255)
+    Control Point 5: (91 , 255)
+    Control Point 6: (109 , 251)
+    Control Point 7: (128 , 214)
+    Control Point 8: (146 , 178)
+    Control Point 9: (164 , 141)
+    Control Point 10: (182 , 105)
+    Control Point 11: (200 , 68)
+    Control Point 12: (219 , 32)
+    Control Point 13: (237 , 0)
+    Control Point 14: (255 , 0)
+    Number of Control Points: 15
+
+[Palette Generation Settings]
+
+    Derivate Mode for the last blue Point: Automatic
+    Derivate Mode for the last green Point: Automatic
+    Derivate Mode for the last red Point: Automatic
+    Is there a particular palette index colored?: No
+    Smooth Blue: No
+    Smooth Green: No
+    Smooth Red: No
+
+[Red Info]
+
+    Control Point 0: (0 , 255)
+    Control Point 1: (18 , 255)
+    Control Point 2: (36 , 255)
+    Control Point 3: (55 , 255)
+    Control Point 4: (73 , 227)
+    Control Point 5: (91 , 170)
+    Control Point 6: (109 , 113)
+    Control Point 7: (128 , 56)
+    Control Point 8: (146 , 0)
+    Control Point 9: (164 , 0)
+    Control Point 10: (182 , 0)
+    Control Point 11: (200 , 0)
+    Control Point 12: (219 , 0)
+    Control Point 13: (237 , 0)
+    Control Point 14: (255 , 0)
+    Number of Control Points: 15
+
+[Header end]

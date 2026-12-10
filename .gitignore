@@ -1,0 +1,37 @@
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+
+.venv/
+venv/
+env/
+
+
+build/
+dist/
+
+
+*.exe
+build_exe.py
+*.spec
+
+
+.claude/
+.vscode/
+.idea/
+
+
+.DS_Store
+._*
+Thumbs.db
+desktop.ini
+
+
+tests/
+Real file examples/
+stmafm_remote_interface.pdf
+
+
+CHANGELOG.md

@@ -1,0 +1,72 @@
+YiSPM palette file
+Format version: 1
+Palette mode: Continuous
+
+[Blue Info]
+
+    Control Point 0: (0 , 176)
+    Control Point 1: (18 , 161)
+    Control Point 2: (36 , 145)
+    Control Point 3: (55 , 129)
+    Control Point 4: (73 , 114)
+    Control Point 5: (91 , 100)
+    Control Point 6: (109 , 94)
+    Control Point 7: (128 , 88)
+    Control Point 8: (146 , 82)
+    Control Point 9: (164 , 76)
+    Control Point 10: (182 , 70)
+    Control Point 11: (200 , 66)
+    Control Point 12: (219 , 61)
+    Control Point 13: (237 , 56)
+    Control Point 14: (255 , 51)
+    Number of Control Points: 15
+
+[Green Info]
+
+    Control Point 0: (0 , 203)
+    Control Point 1: (18 , 193)
+    Control Point 2: (36 , 182)
+    Control Point 3: (55 , 172)
+    Control Point 4: (73 , 161)
+    Control Point 5: (91 , 150)
+    Control Point 6: (109 , 141)
+    Control Point 7: (128 , 132)
+    Control Point 8: (146 , 122)
+    Control Point 9: (164 , 113)
+    Control Point 10: (182 , 96)
+    Control Point 11: (200 , 75)
+    Control Point 12: (219 , 54)
+    Control Point 13: (237 , 33)
+    Control Point 14: (255 , 11)
+    Number of Control Points: 15
+
+[Palette Generation Settings]
+
+    Derivate Mode for the last blue Point: Automatic
+    Derivate Mode for the last green Point: Automatic
+    Derivate Mode for the last red Point: Automatic
+    Is there a particular palette index colored?: No
+    Smooth Blue: No
+    Smooth Green: No
+    Smooth Red: No
+
+[Red Info]
+
+    Control Point 0: (0 , 203)
+    Control Point 1: (18 , 193)
+    Control Point 2: (36 , 182)
+    Control Point 3: (55 , 172)
+    Control Point 4: (73 , 161)
+    Control Point 5: (91 , 145)
+    Control Point 6: (109 , 121)
+    Control Point 7: (128 , 96)
+    Control Point 8: (146 , 71)
+    Control Point 9: (164 , 47)
+    Control Point 10: (182 , 32)
+    Control Point 11: (200 , 25)
+    Control Point 12: (219 , 17)
+    Control Point 13: (237 , 10)
+    Control Point 14: (255 , 1)
+    Number of Control Points: 15
+
+[Header end]

@@ -1,0 +1,72 @@
+YiSPM palette file
+Format version: 1
+Palette mode: Continuous
+
+[Blue Info]
+
+    Control Point 0: (0 , 140)
+    Control Point 1: (18 , 141)
+    Control Point 2: (36 , 142)
+    Control Point 3: (55 , 143)
+    Control Point 4: (73 , 141)
+    Control Point 5: (91 , 136)
+    Control Point 6: (109 , 131)
+    Control Point 7: (128 , 126)
+    Control Point 8: (146 , 129)
+    Control Point 9: (164 , 132)
+    Control Point 10: (182 , 135)
+    Control Point 11: (200 , 129)
+    Control Point 12: (219 , 113)
+    Control Point 13: (237 , 97)
+    Control Point 14: (255 , 80)
+    Number of Control Points: 15
+
+[Green Info]
+
+    Control Point 0: (0 , 238)
+    Control Point 1: (18 , 233)
+    Control Point 2: (36 , 227)
+    Control Point 3: (55 , 221)
+    Control Point 4: (73 , 207)
+    Control Point 5: (91 , 185)
+    Control Point 6: (109 , 163)
+    Control Point 7: (128 , 141)
+    Control Point 8: (146 , 116)
+    Control Point 9: (164 , 91)
+    Control Point 10: (182 , 64)
+    Control Point 11: (200 , 47)
+    Control Point 12: (219 , 36)
+    Control Point 13: (237 , 26)
+    Control Point 14: (255 , 15)
+    Number of Control Points: 15
+
+[Palette Generation Settings]
+
+    Derivate Mode for the last blue Point: Automatic
+    Derivate Mode for the last green Point: Automatic
+    Derivate Mode for the last red Point: Automatic
+    Is there a particular palette index colored?: No
+    Smooth Blue: No
+    Smooth Green: No
+    Smooth Red: No
+
+[Red Info]
+
+    Control Point 0: (0 , 150)
+    Control Point 1: (18 , 142)
+    Control Point 2: (36 , 134)
+    Control Point 3: (55 , 126)
+    Control Point 4: (73 , 111)
+    Control Point 5: (91 , 89)
+    Control Point 6: (109 , 68)
+    Control Point 7: (128 , 46)
+    Control Point 8: (146 , 42)
+    Control Point 9: (164 , 39)
+    Control Point 10: (182 , 36)
+    Control Point 11: (200 , 31)
+    Control Point 12: (219 , 24)
+    Control Point 13: (237 , 18)
+    Control Point 14: (255 , 10)
+    Number of Control Points: 15
+
+[Header end]

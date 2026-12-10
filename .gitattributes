@@ -1,0 +1,17 @@
+# Line endings: text files are stored with LF in the repository and checked out with the system's own line endings
+# (CRLF on Windows, LF on macOS and Linux).  Git decides which files are text.
+* text=auto
+
+# Source and documentation: always text
+*.py   text diff=python
+*.md   text
+*.txt  text
+*.cff  text
+*.svg  text
+
+# Palettes: kept byte for byte (written with CRLF line endings by the program, as WSxM's own palette files)
+*.lut  -text diff
+
+# Binary files
+*.png  binary
+*.ico  binary

@@ -1,0 +1,72 @@
+YiSPM palette file
+Format version: 1
+Palette mode: Continuous
+
+[Blue Info]
+
+    Control Point 0: (0 , 7)
+    Control Point 1: (18 , 19)
+    Control Point 2: (36 , 31)
+    Control Point 3: (55 , 43)
+    Control Point 4: (73 , 56)
+    Control Point 5: (91 , 68)
+    Control Point 6: (109 , 81)
+    Control Point 7: (128 , 93)
+    Control Point 8: (146 , 105)
+    Control Point 9: (164 , 117)
+    Control Point 10: (182 , 130)
+    Control Point 11: (200 , 142)
+    Control Point 12: (219 , 155)
+    Control Point 13: (237 , 167)
+    Control Point 14: (255 , 179)
+    Number of Control Points: 15
+
+[Green Info]
+
+    Control Point 0: (0 , 176)
+    Control Point 1: (18 , 164)
+    Control Point 2: (36 , 152)
+    Control Point 3: (55 , 140)
+    Control Point 4: (73 , 128)
+    Control Point 5: (91 , 116)
+    Control Point 6: (109 , 104)
+    Control Point 7: (128 , 91)
+    Control Point 8: (146 , 79)
+    Control Point 9: (164 , 67)
+    Control Point 10: (182 , 55)
+    Control Point 11: (200 , 43)
+    Control Point 12: (219 , 31)
+    Control Point 13: (237 , 19)
+    Control Point 14: (255 , 6)
+    Number of Control Points: 15
+
+[Palette Generation Settings]
+
+    Derivate Mode for the last blue Point: Automatic
+    Derivate Mode for the last green Point: Automatic
+    Derivate Mode for the last red Point: Automatic
+    Is there a particular palette index colored?: No
+    Smooth Blue: No
+    Smooth Green: No
+    Smooth Red: No
+
+[Red Info]
+
+    Control Point 0: (0 , 255)
+    Control Point 1: (18 , 237)
+    Control Point 2: (36 , 219)
+    Control Point 3: (55 , 201)
+    Control Point 4: (73 , 183)
+    Control Point 5: (91 , 164)
+    Control Point 6: (109 , 146)
+    Control Point 7: (128 , 128)
+    Control Point 8: (146 , 110)
+    Control Point 9: (164 , 91)
+    Control Point 10: (182 , 73)
+    Control Point 11: (200 , 55)
+    Control Point 12: (219 , 37)
+    Control Point 13: (237 , 19)
+    Control Point 14: (255 , 0)
+    Number of Control Points: 15
+
+[Header end]

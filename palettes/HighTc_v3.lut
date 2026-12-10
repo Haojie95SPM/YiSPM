@@ -1,0 +1,87 @@
+YiSPM palette file
+Format version: 1
+Palette mode: Continuous
+
+[Blue Info]
+
+    Control Point 0: (0 , 251)
+    Control Point 1: (13 , 215)
+    Control Point 2: (27 , 181)
+    Control Point 3: (40 , 143)
+    Control Point 4: (54 , 123)
+    Control Point 5: (67 , 112)
+    Control Point 6: (81 , 99)
+    Control Point 7: (94 , 83)
+    Control Point 8: (107 , 74)
+    Control Point 9: (121 , 60)
+    Control Point 10: (134 , 48)
+    Control Point 11: (148 , 41)
+    Control Point 12: (161 , 37)
+    Control Point 13: (174 , 33)
+    Control Point 14: (188 , 30)
+    Control Point 15: (201 , 24)
+    Control Point 16: (215 , 20)
+    Control Point 17: (228 , 14)
+    Control Point 18: (242 , 9)
+    Control Point 19: (255 , 4)
+    Number of Control Points: 20
+
+[Green Info]
+
+    Control Point 0: (0 , 255)
+    Control Point 1: (13 , 243)
+    Control Point 2: (27 , 229)
+    Control Point 3: (40 , 217)
+    Control Point 4: (54 , 203)
+    Control Point 5: (67 , 189)
+    Control Point 6: (81 , 176)
+    Control Point 7: (94 , 163)
+    Control Point 8: (107 , 150)
+    Control Point 9: (121 , 137)
+    Control Point 10: (134 , 126)
+    Control Point 11: (148 , 113)
+    Control Point 12: (161 , 98)
+    Control Point 13: (174 , 87)
+    Control Point 14: (188 , 73)
+    Control Point 15: (201 , 59)
+    Control Point 16: (215 , 48)
+    Control Point 17: (228 , 34)
+    Control Point 18: (242 , 19)
+    Control Point 19: (255 , 4)
+    Number of Control Points: 20
+
+[Palette Generation Settings]
+
+    Derivate Mode for the last blue Point: Automatic
+    Derivate Mode for the last green Point: Automatic
+    Derivate Mode for the last red Point: Automatic
+    Is there a particular palette index colored?: No
+    Smooth Blue: No
+    Smooth Green: No
+    Smooth Red: No
+
+[Red Info]
+
+    Control Point 0: (0 , 255)
+    Control Point 1: (13 , 244)
+    Control Point 2: (27 , 231)
+    Control Point 3: (40 , 219)
+    Control Point 4: (54 , 204)
+    Control Point 5: (67 , 191)
+    Control Point 6: (81 , 178)
+    Control Point 7: (94 , 164)
+    Control Point 8: (107 , 156)
+    Control Point 9: (121 , 139)
+    Control Point 10: (134 , 125)
+    Control Point 11: (148 , 113)
+    Control Point 12: (161 , 100)
+    Control Point 13: (174 , 87)
+    Control Point 14: (188 , 76)
+    Control Point 15: (201 , 62)
+    Control Point 16: (215 , 49)
+    Control Point 17: (228 , 35)
+    Control Point 18: (242 , 19)
+    Control Point 19: (255 , 6)
+    Number of Control Points: 20
+
+[Header end]

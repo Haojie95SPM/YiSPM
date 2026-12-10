@@ -1,0 +1,72 @@
+YiSPM palette file
+Format version: 1
+Palette mode: Continuous
+
+[Blue Info]
+
+    Control Point 0: (0 , 103)
+    Control Point 1: (18 , 118)
+    Control Point 2: (36 , 133)
+    Control Point 3: (55 , 148)
+    Control Point 4: (73 , 161)
+    Control Point 5: (91 , 171)
+    Control Point 6: (109 , 181)
+    Control Point 7: (128 , 191)
+    Control Point 8: (146 , 187)
+    Control Point 9: (164 , 183)
+    Control Point 10: (182 , 178)
+    Control Point 11: (200 , 183)
+    Control Point 12: (219 , 196)
+    Control Point 13: (237 , 209)
+    Control Point 14: (255 , 223)
+    Number of Control Points: 15
+
+[Green Info]
+
+    Control Point 0: (0 , 76)
+    Control Point 1: (18 , 87)
+    Control Point 2: (36 , 98)
+    Control Point 3: (55 , 109)
+    Control Point 4: (73 , 122)
+    Control Point 5: (91 , 137)
+    Control Point 6: (109 , 151)
+    Control Point 7: (128 , 165)
+    Control Point 8: (146 , 174)
+    Control Point 9: (164 , 182)
+    Control Point 10: (182 , 191)
+    Control Point 11: (200 , 200)
+    Control Point 12: (219 , 210)
+    Control Point 13: (237 , 220)
+    Control Point 14: (255 , 231)
+    Number of Control Points: 15
+
+[Palette Generation Settings]
+
+    Derivate Mode for the last blue Point: Automatic
+    Derivate Mode for the last green Point: Automatic
+    Derivate Mode for the last red Point: Automatic
+    Is there a particular palette index colored?: No
+    Smooth Blue: No
+    Smooth Green: No
+    Smooth Red: No
+
+[Red Info]
+
+    Control Point 0: (0 , 44)
+    Control Point 1: (18 , 50)
+    Control Point 2: (36 , 57)
+    Control Point 3: (55 , 64)
+    Control Point 4: (73 , 77)
+    Control Point 5: (91 , 97)
+    Control Point 6: (109 , 117)
+    Control Point 7: (128 , 137)
+    Control Point 8: (146 , 157)
+    Control Point 9: (164 , 177)
+    Control Point 10: (182 , 198)
+    Control Point 11: (200 , 212)
+    Control Point 12: (219 , 220)
+    Control Point 13: (237 , 227)
+    Control Point 14: (255 , 236)
+    Number of Control Points: 15
+
+[Header end]

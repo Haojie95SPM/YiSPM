@@ -1,0 +1,63 @@
+YiSPM palette file
+Format version: 1
+Palette mode: Continuous
+
+[Blue Info]
+
+    Control Point 0: (0 , 217)
+    Control Point 1: (23 , 217)
+    Control Point 2: (46 , 222)
+    Control Point 3: (70 , 224)
+    Control Point 4: (93 , 214)
+    Control Point 5: (116 , 202)
+    Control Point 6: (139 , 189)
+    Control Point 7: (162 , 175)
+    Control Point 8: (185 , 145)
+    Control Point 9: (209 , 114)
+    Control Point 10: (232 , 83)
+    Control Point 11: (255 , 51)
+    Number of Control Points: 12
+
+[Green Info]
+
+    Control Point 0: (0 , 255)
+    Control Point 1: (23 , 255)
+    Control Point 2: (46 , 243)
+    Control Point 3: (70 , 220)
+    Control Point 4: (93 , 182)
+    Control Point 5: (116 , 137)
+    Control Point 6: (139 , 101)
+    Control Point 7: (162 , 73)
+    Control Point 8: (185 , 45)
+    Control Point 9: (209 , 27)
+    Control Point 10: (232 , 13)
+    Control Point 11: (255 , 0)
+    Number of Control Points: 12
+
+[Palette Generation Settings]
+
+    Derivate Mode for the last blue Point: Automatic
+    Derivate Mode for the last green Point: Automatic
+    Derivate Mode for the last red Point: Automatic
+    Is there a particular palette index colored?: No
+    Smooth Blue: No
+    Smooth Green: No
+    Smooth Red: No
+
+[Red Info]
+
+    Control Point 0: (0 , 127)
+    Control Point 1: (23 , 83)
+    Control Point 2: (46 , 49)
+    Control Point 3: (70 , 23)
+    Control Point 4: (93 , 5)
+    Control Point 5: (116 , 2)
+    Control Point 6: (139 , 2)
+    Control Point 7: (162 , 1)
+    Control Point 8: (185 , 1)
+    Control Point 9: (209 , 0)
+    Control Point 10: (232 , 0)
+    Control Point 11: (255 , 0)
+    Number of Control Points: 12
+
+[Header end]

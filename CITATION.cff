@@ -1,0 +1,61 @@
+# Citation metadata of YiSPM (Citation File Format, https://citation-file-format.github.io).
+# GitHub reads this file and shows a "Cite this repository" button with ready-made APA and BibTeX entries; Zenodo
+# reads it too when it archives a GitHub release.  The repository address and the DOI are also written in
+# yispm/__init__.py (REPOSITORY_URL, DOI) and docs/README.md: keep them the same.
+cff-version: 1.2.0
+message: >-
+  If YiSPM contributes to your published research, please cite it as below.
+  Please also cite the WSxM software, which inspired YiSPM (see "references").
+type: software
+title: "YiSPM: A software for SPM data analysis and processing"
+abstract: >-
+  YiSPM is a user-friendly software package, written in Python, for the
+  analysis and processing of scanning probe microscopy (SPM) data, inspired by
+  the WSxM software. It reads scanning tunnelling microscopy and spectroscopy
+  (STM, STS) and atomic force microscopy (AFM) data, including non-contact AFM
+  frequency-shift data and Kelvin probe force microscopy, from the file formats
+  of many instruments, and provides image processing, image analysis,
+  spectroscopy and grid-spectroscopy analysis, curve fitting and publication-ready
+  figures.
+authors:
+  - family-names: Guo
+    given-names: Haojie
+    affiliation: University of Jyväskylä
+    orcid: "https://orcid.org/0000-0002-4407-0081"
+version: "1.0"
+date-released: "2026-12-10"
+license: GPL-3.0-or-later
+repository-code: "https://github.com/Haojie95SPM/YiSPM"
+doi: "10.5281/zenodo.24692245"
+keywords:
+  - scanning probe microscopy
+  - scanning tunnelling microscopy
+  - scanning tunnelling spectroscopy
+  - atomic force microscopy
+  - non-contact atomic force microscopy
+  - Kelvin probe force microscopy
+  - STM
+  - STS
+  - AFM
+  - SPM data analysis
+references:
+  - type: article
+    title: "WSXM: A software for scanning probe microscopy and a tool for nanotechnology"
+    authors:
+      - family-names: Horcas
+        given-names: I.
+      - family-names: Fernández
+        given-names: R.
+      - family-names: Gómez-Rodríguez
+        given-names: J. M.
+      - family-names: Colchero
+        given-names: J.
+      - family-names: Gómez-Herrero
+        given-names: J.
+      - family-names: Baró
+        given-names: A. M.
+    journal: Review of Scientific Instruments
+    volume: 78
+    start: "013705"
+    year: 2007
+    doi: "10.1063/1.2432410"
