@@ -22,10 +22,6 @@ installing a Python interpreter.  The executable file, `YiSPM.exe`, can be downl
 
 * **Version 1.0** (10 December 2026): first public release.
 
-Every version is listed, with its changes, under [Releases](https://github.com/Haojie95SPM/YiSPM/releases).  To be
-told when a new version comes out, click **Watch ▸ Custom ▸ Releases** at the top of the
-[GitHub page](https://github.com/Haojie95SPM/YiSPM) (a free GitHub account is needed).
-
 ## Overview
 
 YiSPM is a desktop application for reading, visualising, processing and analysing data from scanning probe
