@@ -295,7 +295,7 @@ fail when a menu item has no page, when a link points nowhere, or when a page na
 read by <code>translation.py</code>): each page there keeps the fingerprint of the English page it translates.  A page whose
 English changed since is shown in English until it is translated again — the tests list such pages, so that every change
 reaches the translations too.</p>
-""", code=("yispm/", "README.md")),
+""", code=("yispm/", "docs/DEVELOPER_GUIDE.md")),
         page("reference.about", "Licence, citation, version and contact",
              "Who made the program and how, its open-source licence, how to cite it, the third-party software it uses, "
              "and how to reach the author.",
