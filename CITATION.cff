@@ -1,7 +1,7 @@
 # Citation metadata of YiSPM (Citation File Format, https://citation-file-format.github.io).
 # GitHub reads this file and shows a "Cite this repository" button with ready-made APA and BibTeX entries; Zenodo
 # reads it too when it archives a GitHub release.  The repository address and the DOI are also written in
-# yispm/__init__.py (REPOSITORY_URL, DOI) and docs/README.md: keep them the same.
+# yispm/__init__.py (REPOSITORY_URL, DOI) and README.md: keep them the same.
 cff-version: 1.2.0
 message: >-
   If YiSPM contributes to your published research, please cite it as below.

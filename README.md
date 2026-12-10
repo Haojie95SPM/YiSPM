@@ -35,7 +35,7 @@ brings the data of different instruments into one consistent, vendor-independent
 the full acquisition metadata, so that the same tools apply to every file whatever the instrument that recorded it.
 
 ![The YiSPM workspace: a data browser with previews of a folder, a topography image, a 3D view, spectra and a grid
-spectroscopy](images/yispm-workspace.png)
+spectroscopy](docs/images/yispm-workspace.png)
 *The workspace: a data browser with previews of a whole folder, an atomic-resolution image, a 3D view, dI/dV spectra
 and a grid spectroscopy (map at any bias with the spectrum of the point chosen).*
 
@@ -60,7 +60,7 @@ scars, spots and line jumps, masks, zooms, line profiles, rotation, symmetrisati
 and distortion correction.  Quantitative analysis includes roughness, height histograms, correlation, grains and
 islands, terraces and step heights, curvature, lattice determination and peak finding.
 
-![Image processing in YiSPM: a line profile, the 2D FFT filter, the Fourier transform and the filtered image](images/yispm-image-processing.png)
+![Image processing in YiSPM: a line profile, the 2D FFT filter, the Fourier transform and the filtered image](docs/images/yispm-image-processing.png)
 *Image processing: a line profile across an image, the 2D FFT filter (the charge-density-wave spots kept), the
 Fourier transform and the filtered image, each in its own window.*
 
@@ -70,7 +70,7 @@ models and peak/baseline models.  Grid and line spectroscopy are explored as map
 the spectrum of any point, cuts and waterfalls, and analysed with spectral, feature, ratio and gap maps, radial averages
 and fits of every spectrum of a grid.
 
-![Spectroscopy in YiSPM: a dI/dV grid with its Fourier transform, and a superconducting-gap fit](images/yispm-spectroscopy.png)
+![Spectroscopy in YiSPM: a dI/dV grid with its Fourier transform, and a superconducting-gap fit](docs/images/yispm-spectroscopy.png)
 *Spectroscopy: a dI/dV grid with the spectrum of a point and the Fourier transform of its map (quasiparticle
 interference), and a superconducting-gap fit (Dynes model) with its parameters, errors and residuals.*
 
@@ -88,7 +88,7 @@ The interface is available in English, Spanish, Simplified Chinese, French, Germ
 Portuguese, Japanese, Korean, Czech, Italian, Russian, Polish, Arabic, Kazakh, Telugu, Vietnamese, Dutch, Ukrainian,
 Greek, Thai, Romanian, Swedish and Hungarian, and offers light, dark, scheduled and fully customisable colour themes.
 
-![YiSPM with the dark theme: a line spectroscopy, the routine editor and the built-in user manual](images/yispm-dark-theme-manual.png)
+![YiSPM with the dark theme: a line spectroscopy, the routine editor and the built-in user manual](docs/images/yispm-dark-theme-manual.png)
 *The dark theme: a line spectroscopy (standing waves near a step edge), the routine editor of the programming
 interface and the built-in user manual.*
 
@@ -110,12 +110,12 @@ per loaded dataset.
 
 **Author:** Haojie Guo (University of Jyväskylä) — haojie.h.guo@jyu.fi
 Copyright © 2026 Haojie Guo.  YiSPM is **free and open-source software**, licensed under the
-[GNU General Public License, version 3 or later](../LICENSE): it may be used for any purpose, studied, modified
+[GNU General Public License, version 3 or later](LICENSE): it may be used for any purpose, studied, modified
 and shared; copies and modified versions that are distributed must stay under the same licence, with their source
 code and with the author's copyright notices intact.  It is provided "as is", without warranty of any kind and
 without liability of the author.  **If YiSPM contributes to work that you publish, please cite it** — see
 [Citing YiSPM](#citing-yispm).  The open-source software it uses is listed in
-[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) (their licence texts in [licenses/](licenses)); both are shown in
+[THIRD_PARTY_NOTICES.md](docs/THIRD_PARTY_NOTICES.md) (their licence texts in [licenses/](docs/licenses)); both are shown in
 the program under *Help ▸ License and Third-Party Notices*.  The authorship, licence and citation texts are defined
 once in `yispm/__init__.py` (shown in Help ▸ About), and every source file starts with the copyright notice and
 its SPDX licence identifier (`GPL-3.0-or-later`).
@@ -158,7 +158,7 @@ BibTeX:
 }
 ```
 
-The citation metadata are also in [CITATION.cff](../CITATION.cff) (GitHub's *Cite this repository* button, also read
+The citation metadata are also in [CITATION.cff](CITATION.cff) (GitHub's *Cite this repository* button, also read
 by Zenodo); the repository address and the DOI are defined once for the program in `yispm/__init__.py`
 (`REPOSITORY_URL`, `DOI`).  The program shows the citation request in its welcome window (each start: *I accept* opens
 the program, *I decline* closes it), as a watermark at the bottom left of the workspace (black or white, whichever
@@ -1897,7 +1897,7 @@ for dataset in load_file("path/to/SI1CIT01.CIT"):
   * **Advanced process ▸ Kondo resonance ▸ Kondo fit...** (a window of curves,
     or the spectrum cut of a line or gate map — the fit follows its cursor —,
     or the spectrum of a grid): the Kondo resonance of a magnetic impurity
-    (adatom, molecule) fitted as G(V) = B(V) + A·[R ⊗ thermal ⊗ lock-in](V) —
+    (adatom, molecule) fitted as G(V) = B(V) + A·\[R ⊗ thermal ⊗ lock-in\](V) —
     the line shape R (0 far from the resonance), its amplitude A, on the
     background B (the conductance without the resonance) — in a window beside
     the data, as the Superconducting gap fit (parameters, *Fixed*, *Bounds*,
@@ -3328,7 +3328,7 @@ The Omicron, RHK, JPK and Asylum Research readers were checked on example files 
 open dataset (in `Real file examples/Omicron SCALA`, `Omicron MATRIX`, `RHK SM4`, `JPK`, `Asylum Research`; their
 sources and licences in each folder's `SOURCE.md`): forward and backward images overlay, zooms match their place
 in the larger scans (SCALA, MATRIX), current images agree with the set point, spectra and grids sit inside their
-image's frame.  Details in [FILE_FORMATS.md](FILE_FORMATS.md).
+image's frame.  Details in [FILE_FORMATS.md](docs/FILE_FORMATS.md).
 
 The Anfatec readers (`yispm/io/anfatec/`, the program's own code) were written from the files themselves, Anfatec's
 documentation and its example script (`DisplayIntFile.zip`), with the SXM viewer of Ex-libris (GitHub) as a reference,
@@ -3349,11 +3349,12 @@ the signals' names, said in the Info): marked *experimental* until checked on re
 
 `Help ▸ Supported file formats` lists them in the program.  Details,
 unit conversions, what was checked on real files and **what still has to be
-verified** are in [FILE_FORMATS.md](FILE_FORMATS.md).
+verified** are in [FILE_FORMATS.md](docs/FILE_FORMATS.md).
 
 ## Project structure
 
 ```
+README.md                   this file
 main.py                     start the GUI (python main.py [files to open ...]; Python 3.10 or newer)
 requirements.txt            the libraries needed (pip install -r requirements.txt)
 LICENSE                     the program's licence: GNU GPL v3 (Help ▸ License and Third-Party Notices)
@@ -3565,7 +3566,7 @@ yispm/
                             processing/)
 palettes/                   the default palette folder: the program's colour maps as *.lut files (this program's format)
 docs/                       the documentation
-  README.md                 this file
+  images/                   the screenshots of this file
   FILE_FORMATS.md           format notes, assumptions, open questions
   THIRD_PARTY_NOTICES.md    the open-source software used and its licences (Help ▸ License and Third-Party Notices)
   licenses/                 their full licence texts
@@ -3589,13 +3590,13 @@ author's own copy, not in the public repository (see below).
 ## Licence, authorship and third-party software
 
 * **YiSPM** is the work of Haojie Guo (Copyright © 2026 Haojie Guo), released as free and open-source software
-  under the [GNU General Public License](../LICENSE) as published by the Free Software Foundation, either version 3
+  under the [GNU General Public License](LICENSE) as published by the Free Software Foundation, either version 3
   of the License, or (at your option) any later version (SPDX: `GPL-3.0-or-later`).  Anyone may run it for any
   purpose (commercial or not), study it, modify it, and share copies of it, modified or not.  Whoever distributes
   it, or a work based on it:
   * must distribute it under the same licence, with its complete source code (or a written offer of it) — modified
     versions can not be made closed source (GPL §4–§6);
-  * must keep the copyright and licence notices intact: the [LICENSE](../LICENSE) file, the notice at the top of
+  * must keep the copyright and licence notices intact: the [LICENSE](LICENSE) file, the notice at the top of
     each source file, and the notices of *Help ▸ About* (GPL §4, §5 d);
   * must mark modified versions as changed, with the date (GPL §5 a).
 * **Authorship.** The copyright notice naming the author stays in every copy, and every modified version keeps
@@ -3612,12 +3613,12 @@ author's own copy, not in the public repository (see below).
   accepted under the same licence (GNU GPL v3 or later).
 * **Third-party software** — Python, Qt for Python / PySide6 and Qt (LGPL v3), pyqtgraph, NumPy, SciPy, Matplotlib
   and their dependencies — is not part of YiSPM and stays under its own licences: see
-  [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) and the texts in [licenses/](licenses).  The Qt libraries are
+  [THIRD_PARTY_NOTICES.md](docs/THIRD_PARTY_NOTICES.md) and the texts in [licenses/](docs/licenses).  The Qt libraries are
   used unmodified and loaded at run time; users may replace them, as the LGPL provides.
 * **Trademarks.** Names of other programs, instruments and companies (WSxM, Nanonis, Createc, Park Systems, Bruker,
   Nanosurf, Omicron, RHK, JPK, Asylum Research…) belong to their owners and only identify the file formats read;
   their formats are read by the author's own code.
-* **Not in the public repository** (kept out by [`.gitignore`](../.gitignore)): the author's tests (`tests/`),
+* **Not in the public repository** (kept out by [`.gitignore`](.gitignore)): the author's tests (`tests/`),
   `Real file examples/` (the measurement files they read: files of the author and of open-source projects and
   datasets, under their own licences) and documents of third parties kept in the project folder.  The program does
   not need any of them to run.

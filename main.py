@@ -5,7 +5,7 @@
 YiSPM — a software for SPM data analysis and processing.
 The source code was written with Claude Code, the AI coding assistant of Anthropic (model Claude Opus 5.5), under the
 direction of the author; the ideas, the design and the logic of the software are the author's own (see Help ▸ About
-and docs/README.md).
+and README.md).
 """
 
 import sys

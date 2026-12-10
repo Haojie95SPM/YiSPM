@@ -22,7 +22,7 @@ APP_NAME = "YiSPM"
 APP_TAGLINE = "A software for SPM data analysis and processing"
 
 # Authorship, copyright, licence and citation: shown in the welcome window, Help ▸ About and the user manual; the full
-# terms are in the LICENSE file (the GNU GPL v3, verbatim); the citation request in docs/README.md and CITATION.cff.
+# terms are in the LICENSE file (the GNU GPL v3, verbatim); the citation request in README.md and CITATION.cff.
 # Help ▸ About shows
 # the program's "Appropriate Legal Notices" (GPL §0, §5 d: copyright, no warranty, the licence and where to read it),
 # which modified versions must keep showing.
@@ -43,13 +43,13 @@ LICENSE_TERMS = (  # what the licence allows and asks, in short (Help ▸ About:
 )
 LICENSE_NOTICE = f"{APP_NAME} is open-source software, licensed under the {LICENSE_NAME}. {LICENSE_TERMS}"
 # The public repository of the source code and the DOI of the release (Zenodo).  The same values are in CITATION.cff
-# and docs/README.md: change them there too.
+# and README.md: change them there too.
 REPOSITORY_URL = "https://github.com/Haojie95SPM/YiSPM"
 DOI = "10.5281/zenodo.24692245"
 DOI_URL = f"https://doi.org/{DOI}"
 CITATION = f"{AUTHOR}, {APP_NAME}: {APP_TAGLINE}, version {__version__} ({YEAR}), DOI: {DOI}."
 # YiSPM is inspired by the WSxM software (user's wish: said in the welcome window, the workspace's watermark, Help ▸
-# About, the user manual and docs/README.md, with the request to cite WSxM's article too).
+# About, the user manual and README.md, with the request to cite WSxM's article too).
 WSXM_URL = "https://wsxm.eu/"
 WSXM_CITATION = ("I. Horcas, R. Fernández, J. M. Gómez-Rodríguez, J. Colchero, J. Gómez-Herrero and A. M. Baró, "
                  "Rev. Sci. Instrum. 78, 013705 (2007)")
@@ -64,7 +64,7 @@ CITATION_REQUEST = (
 WATERMARK = (f"If {APP_NAME} contributes to your published research, please cite the software: {CITATION}\n"
              f"Please also cite the WSxM software: {WSXM_CITATION}.")
 # How the program was made, stated openly (the author's wish): Help ▸ About, the user manual (Reference ▸ Licence,
-# citation, version and contact), docs/README.md and main.py.
+# citation, version and contact), README.md and main.py.
 AI_ACKNOWLEDGEMENT = (
     f"The source code of {APP_NAME} was written with Claude Code, the AI coding assistant of Anthropic (model Claude "
     "Opus 5.5), under the direction of the author. The ideas, the design and the logic of the software — what it "
