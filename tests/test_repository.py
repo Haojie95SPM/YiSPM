@@ -117,5 +117,31 @@ class ClaudeSettingsTests(unittest.TestCase):
         self.assertIn("\n## Unreleased\n", text.replace("\r\n", "\n"))
 
 
+class TestRunTests(unittest.TestCase):
+    """What conftest.py gives every run: the drags of the tests delivered whole, and on GitHub the failures as
+    annotations of the run."""
+
+    def test_every_mouse_move_delivered(self):
+        import pyqtgraph
+
+        self.assertLessEqual(pyqtgraph.getConfigOption("mouseRateLimit"), 0)
+
+    def test_failure_as_a_github_annotation(self):
+        from types import SimpleNamespace
+
+        from tests.conftest import MAX_ANNOTATION, annotation
+
+        report = SimpleNamespace(location=(str(Path("tests") / "test_x.py"), 41, "Case.test_y"), when="call",
+                                 nodeid="tests/test_x.py::Case::test_y",
+                                 longreprtext="x" * MAX_ANNOTATION + "\n> assert a == b, 'one, two: 50%'\r\nE  failed")
+        command = annotation(report)
+        self.assertNotIn("\n", command)                                   # one line
+        head, message = command.split("::", 2)[1:]
+        self.assertEqual(head, "error file=tests/test_x.py,line=42,"
+                               "title=tests/test_x.py%3A%3ACase%3A%3Atest_y (call)")
+        self.assertTrue(message.endswith("one, two: 50%25'%0D%0AE  failed"))  # (the end of the traceback kept)
+        self.assertNotIn("xxxxx" * (MAX_ANNOTATION // 5), message)
+
+
 if __name__ == "__main__":
     unittest.main()

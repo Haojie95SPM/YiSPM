@@ -38,8 +38,8 @@ jobs:
       HAS_NOTARY: ${{ secrets.APPLE_ID != '' && secrets.APPLE_TEAM_ID != '' && secrets.APPLE_APP_PASSWORD != '' }}
       PYTHONUNBUFFERED: "1"
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.14"
           cache: pip
@@ -96,7 +96,7 @@ jobs:
               --password "$APPLE_APP_PASSWORD" --wait
             xcrun stapler staple "$image"
           done
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: YiSPM-macOS-${{ matrix.arch }}
           path: dist/*.dmg

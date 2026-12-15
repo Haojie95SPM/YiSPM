@@ -120,4 +120,6 @@ First public release.
 
 <!-- Last checked by Claude Code: 2026-12-15 (version 1.1 released: every program change since 1.0 has its line above; the
      repository made ready for two authors on Windows and macOS — tests, checks and settings only, nothing users see —
-     and the Mac application built by build_exe.py on a Mac and by GitHub for each release) -->
+     and the Mac application built by build_exe.py on a Mac and by GitHub for each release; then the tests made to
+     pass on GitHub's quicker computers — a test's drags no longer lost — and their failures shown as annotations of
+     the run: tests only, nothing users see) -->

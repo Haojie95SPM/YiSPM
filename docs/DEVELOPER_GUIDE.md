@@ -3863,7 +3863,9 @@ The editor reads `.editorconfig` (UTF-8, 4 spaces, lines of 120 characters; VS C
 **Each change.**  Pull first.  Make the change with its tests, its line in `CHANGELOG.md` (under *Unreleased*: what
 users will notice) and this guide's update; run the tests of what changed, then all of them; commit and push.  GitHub
 then runs every test on Windows and on macOS (`.github/workflows/tests.yml`: the results in the repository's
-*Actions* tab, a red cross next to a commit that broke something on one system).
+*Actions* tab, a red cross next to a commit that broke something on one system).  Each failed test is shown on the
+run's page as an annotation (where it failed and why: `tests/conftest.py`), for anyone to read without the run's log,
+which only the repository's administrators can download.
 
 **Keeping both systems working.**
 
@@ -3882,7 +3884,9 @@ then runs every test on Windows and on macOS (`.github/workflows/tests.yml`: the
   settings name no folder of one computer.
 * Tests: `py -m pytest tests` on Windows, `python3 -m pytest tests` on macOS (half an hour for all of them: run the
   files of what changed first).  Qt draws off screen and the run ends with pytest's own exit status
-  (`tests/conftest.py`).  A feature of one system is tested on it alone (`@unittest.skipUnless(sys.platform ==
+  (`tests/conftest.py`).  A test's mouse moves all reach the plots: pyqtgraph's limit of 100 moves a second
+  (`mouseRateLimit`) is off in the tests — its synthetic moves come microseconds apart, and on a quick computer (such
+  as GitHub's) a whole drag was dropped and counted as a click.  A feature of one system is tested on it alone (`@unittest.skipUnless(sys.platform ==
   "win32", ...)`); a test that needs `Real file examples/` skips without it.
 
 **Building the program without Python.**  PyInstaller builds for the system it runs on only, from the same recipe
