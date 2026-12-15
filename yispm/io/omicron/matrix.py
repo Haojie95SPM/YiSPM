@@ -31,6 +31,13 @@ checked on real files (see docs/FILE_FORMATS.md):
 * Curves (one ``Spectroscopy::V``, ``Spectroscopy::Z`` or ``ClockN::t`` axis): ``Spectroscopy::Device_1``
   (V) or ``Device_2`` (Z) ``_Start`` … ``_End``, both ends included, or ``ClockN::Period`` steps; a
   ``triangular`` sweep is stored there and back (the backward curve is reversed here).
+* Grid spectroscopy (spectra measured during a scan; no example file, after the descriptions of open-source
+  readers): three axes (the sweep, X, Y), or a sweep axis whose file holds more values than one curve — then the
+  grid comes from the scanner's settings: ``Points`` × ``Lines``, every ``Subgrid_X`` × ``Subgrid_Y`` pixels (rounded
+  up: points 0, 3, 6, 9 of 10) or all of them, on the backward lines (``X_Retrace``) and in the down frame
+  (``Y_Retrace``) or not, the first layout whose count is the file's.  Stored in the order measured
+  (:mod:`.layout`): the lines up from the bottom (then down from the top), each line's points forward then backward,
+  each point's sweep there and back.  A layout that does not give the count is not guessed further.
 * A data file is saved, and its BREF written, when its measurement **ends**.  An image frame was measured with
   the frame size in force when it started — after the previous frame was saved or the scan was (re)started
   (a size changed during a frame applies to the next one) — so its frame and settings are taken there; a curve's
@@ -48,9 +55,11 @@ from pathlib import Path
 
 import numpy as np
 
-from ...core.data import Axis, Channel, ImageData, SpectrumData
+from ...core.data import Axis, Channel, GridData, ImageData, SpectrumData
 from ...core.units import format_quantity, parse_unit
+from .._common import check_size, find_file
 from ..registry import FileReader, ReaderError, register_reader
+from .layout import Frame, Pass, default_passes, grid_channels, unravel
 
 MAGIC = b"ONTMATRX0101"
 PARAMETER_TAG = b"ATEM"  # "META" backwards: the first record of a parameter file
@@ -574,6 +583,13 @@ class OmicronMatrixReader(FileReader):
         names = [a.name.split("::")[-1] for a in axes]
         if len(axes) == 2 and names == ["X", "Y"]:
             return [self._image(path, data, experiment, index, signal, axes, values, unit, common, comments, notes)]
+        if (len(axes) == 3 and names[1:] == ["X", "Y"]) or (len(axes) == 1 and data.intended > axes[0].length > 0):
+            grid = self._grid(path, data, experiment, index, signal, axes, values, unit, common, comments, notes)
+            if grid is not None:
+                return [grid]
+            if len(axes) == 3:
+                raise ReaderError(f"Grid spectroscopy of {' × '.join(str(a.length) for a in axes)} values for "
+                                  f"{data.intended} in the file: inconsistent file")
         if len(axes) == 1:
             return [self._curve(path, data, experiment, index, signal, axes[0], values, unit, common, comments,
                                 notes)]
@@ -713,6 +729,117 @@ class OmicronMatrixReader(FileReader):
         return SpectrumData(name=path.name, source_path=path, source_format=self.name, channels=channels,
                             metadata=metadata, info=info, x=Axis(name=x_name, unit=x_unit, values=x),
                             position=position)
+
+    # ----------------------------------------------------- grid spectroscopy
+    def _grid(self, path, data, experiment, index, signal, axes, values, unit, common, comments, notes):
+        """Spectra measured during a scan, at its pixels or every n-th of them: from three axes (the sweep, X, Y) or
+        from a sweep axis whose file holds more than one curve and the scanner's settings.  None when no layout gives
+        the file's count of values."""
+        start = experiment.frame_start(index) if index < len(experiment.events) else index
+        states = [experiment.state(start)] + ([experiment.state(index)] if index < len(experiment.events) else [])
+        for state in states:  # (the frame's settings when it started, else when it was saved)
+            layout = self._grid_layout(state, axes, data.intended)
+            if layout is not None:
+                break
+        else:
+            return None
+        v_passes, x_passes, y_passes, (points, lines), description = layout
+        blocks = unravel(values, [v_passes, x_passes, y_passes])
+        base = re.sub(r"\(\w+\)$", "", signal.name) or signal.name
+        groups, empty = grid_channels(blocks, v_passes, x_passes, y_passes, base, unit,
+                                      {"channel": signal.name, "conversion": common["Data file"]["Conversion"]})
+        if not groups:
+            raise ReaderError(f"{path.name}: the scan was stopped before any spectrum was measured")
+        (columns, rows, sweep_index), channels = next(iter(groups.items()))
+        nv = len(v_passes[0].index)
+        x, x_name, x_unit, sweep = self._sweep(state, axes[0].name, nv)
+        x = x[np.asarray(sweep_index)]
+        frame = Frame(width=_number(state, "XYScanner", "Width", float(points)),
+                      height=_number(state, "XYScanner", "Height", float(lines)),
+                      centre=(_number(state, "XYScanner", "X_Offset", 0.0), _number(state, "XYScanner", "Y_Offset", 0.0)),
+                      angle=_number(state, "XYScanner", "Angle", 0.0))
+        info = self._info(experiment, state, data, comments)
+        info["Grid"] = description
+        if sweep:
+            info["Sweep"] = sweep + (" and back" if len(v_passes) > 1 else "") + f", {nv} points"
+        if empty:
+            info["Not measured"] = ", ".join(empty)
+        if len(data.raw) < data.intended:
+            notes.append(f"incomplete grid: the scan was stopped after {len(data.raw)} of {data.intended} values; "
+                         f"the rest is empty")
+        if notes:
+            info["Note"] = "; ".join(notes)
+        metadata = dict(common)
+        metadata["Parameters (scan start)"] = _parameters(state)
+        return GridData(name=path.name, source_path=path, source_format=self.name, channels=channels,
+                        metadata=metadata, info=info, sweep=Axis(name=x_name, unit=x_unit, values=x),
+                        topography=self._grid_image(path), **frame.grid(np.asarray(columns), np.asarray(rows),
+                                                                        points, lines))
+
+    @staticmethod
+    def _grid_layout(state: dict, axes: list[_Axis], intended: int):
+        """(sweep passes, X passes, Y passes, (scan points, lines), description) of a grid spectroscopy whose values
+        number ``intended``, or None.  Three axes: their lengths.  One sweep axis: the scan's points and lines,
+        every Subgrid_X-th / Subgrid_Y-th of them (or all), on the backward lines (X_Retrace) and the down frame
+        (Y_Retrace) or not — the first layout that gives the count."""
+        sweep = axes[0]
+        if not 0 < sweep.length <= intended or (sweep.mirrored and sweep.length < 2):
+            return None
+        check_size(intended)  # (the arrays below: at most the file's count of values)
+        v_passes, _ = default_passes(sweep.length, sweep.mirrored)
+        points = int(_number(state, "XYScanner", "Points", 0) or 0)
+        lines = int(_number(state, "XYScanner", "Lines", 0) or 0)
+
+        def passes(n: int, step: int, both: bool) -> list[Pass]:
+            index = np.arange(n) * step
+            return [Pass(index)] + ([Pass(index[::-1], backward=True)] if both else [])
+
+        if len(axes) == 3:
+            x_axis, y_axis = axes[1], axes[2]
+            if sweep.length * x_axis.length * y_axis.length != intended:
+                return None
+            nx = x_axis.length // 2 if x_axis.mirrored else x_axis.length
+            ny = y_axis.length // 2 if y_axis.mirrored else y_axis.length
+            if nx < 1 or ny < 1:
+                return None
+            points, lines = max(points, nx), max(lines, ny)
+            step_x, step_y = max(1, round(points / nx)), max(1, round(lines / ny))
+            return (v_passes, passes(nx, step_x, x_axis.mirrored), passes(ny, step_y, y_axis.mirrored),
+                    (points, lines), f"{nx} × {ny} points of a {points} × {lines} scan")
+        if points < 1 or lines < 1:
+            return None
+        sub = (max(1, int(_number(state, "XYScanner", "Subgrid_X", 1))),
+               max(1, int(_number(state, "XYScanner", "Subgrid_Y", 1))))
+        enabled = bool(state.get("XYScanner", {}).get("Enable_Subgrid", (False, ""))[0])
+        retrace = (bool(state.get("XYScanner", {}).get("X_Retrace", (False, ""))[0]),
+                   bool(state.get("XYScanner", {}).get("Y_Retrace", (False, ""))[0]))
+        subgrids = list(dict.fromkeys([sub, (1, 1)] if enabled else [(1, 1), sub]))
+        both_ways = list(dict.fromkeys([retrace, (False, retrace[1]), (retrace[0], False), (False, False)]))
+        for sx, sy in subgrids:
+            nx, ny = -(-points // sx), -(-lines // sy)  # (rounded up: points 0, 3, 6, 9 of 10)
+            for x_back, y_back in both_ways:
+                if nx * ny > 1 and sweep.length * nx * (1 + x_back) * ny * (1 + y_back) == intended:
+                    every = f", every {sx} × {sy} pixels" if (sx, sy) != (1, 1) else ""
+                    return (v_passes, passes(nx, sx, x_back), passes(ny, sy, y_back), (points, lines),
+                            f"{nx} × {ny} points of a {points} × {lines} scan{every}"
+                            + (", forward and backward lines" if x_back else "")
+                            + (", up and down" if y_back else ""))
+        return None
+
+    def _grid_image(self, path: Path) -> ImageData | None:
+        """The topography scanned with a grid (``…--<run>_<frame>.Z_mtrx`` in the folder), if there is one."""
+        match = NAME_RE.match(path.name)
+        if not match:
+            return None
+        image_file = find_file(path.parent, f"{match.group('prefix')}--{match.group('run')}_{match.group('frame')}"
+                                            f".Z_mtrx")
+        if image_file is None or image_file == path:
+            return None
+        try:
+            found = [d for d in self.read(image_file) if isinstance(d, ImageData)]
+        except (ReaderError, OSError, ValueError, struct.error):
+            return None
+        return found[0] if found else None
 
     @staticmethod
     def _sweep(state: dict, axis: str, n: int) -> tuple[np.ndarray, str, str, str]:

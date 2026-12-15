@@ -61,7 +61,7 @@ ventanas son independientes: cambiar o cerrar una no afecta a la otra.  Útil pa
 de ver el original.</p>
 """),
     'windows.toolbars': (
-        '0d7e2b5429',
+        '5dc1b02fe0',
         'Las barras de herramientas',
         'Las barras de herramientas de imagen y de curvas acompañan a la ventana activa; sus botones están agrupados por finalidad.',
         """
@@ -86,7 +86,7 @@ Derivada, Zoom, Redimensionar, Recalibrar).</li>
 que llega al final de una fila continúa al principio de la siguiente; los separadores siguen marcando los grupos), tantas
 filas como haga falta, y vuelven a ser menos filas cuando se ensancha la ventana: una herramienta añadida en una versión posterior empuja a las demás
 hacia abajo en lugar de ocultarlas.  La barra de herramientas de curvas siempre
-lo hace; la barra de herramientas de imagen, con <m>Ver ▸ Barra de herramientas de imagen completa</m> (se conserva para el próximo inicio) — sin ella, las herramientas de imagen
+lo hace; la barra de herramientas de imagen, con <m>Ver ▸ Barra de herramientas de imagen completa</m> (marcada al principio, se conserva para el próximo inicio) — sin ella, las herramientas de imagen
 que no caben se ocultan tras un botón <b>»</b> al final de la única fila.</li>
 <li><m>Ver ▸ Tamaño de los iconos</m> (de Extrapequeño a Extragrande; Mediano al principio) fija el tamaño de los iconos de ambas barras de herramientas;
 las filas se reorganizan al instante — menos filas con iconos pequeños, más con iconos grandes.</li>
@@ -324,5 +324,65 @@ modifica.</li>
 </ul>
 <tip>Las ventanas de curvas siempre se abren con el mismo tamaño (850 × 540), para que los gráficos copiados uno tras otro coincidan en
 una presentación.</tip>
+"""),
+    'windows.grid_workspace': (
+        'fad8c5ce5c',
+        'Espacio de trabajo en cuadrícula',
+        'Las ventanas fijas una junto a otra en una cuadrícula de paneles: activarla, desactivarla y editar la cuadrícula sobre el área de trabajo.',
+        """
+<p><m>Ver ▸ Espacio de trabajo en cuadrícula</m> divide el área de trabajo en una <b>cuadrícula de paneles</b> y coloca cada ventana — ventanas
+de datos y exploradores de datos — en uno de ellos, para ver y comparar varias ventanas una junto a otra, sin moverlas ni traerlas al frente
+una tras otra.</p>
+<ul>
+<li><m>Ver ▸ Espacio de trabajo en cuadrícula ▸ Activado</m>: las ventanas abiertas se colocan en los paneles, una por panel mientras queden
+paneles — en la cuadrícula de la última vez; la primera vez, en una cuadrícula hecha para ellas (2 una junto a otra, 4 en 2 × 2, 5 en
+columnas de 1, 2 y 2…).  A partir de entonces quedan <b>fijas</b> en sus paneles: sus bordes ya no las redimensionan, y los paneles siguen
+el tamaño del área de trabajo.  Se conserva para el próximo inicio.</li>
+<li>Arrastre una ventana por su <b>barra de título</b> sobre otro panel para ponerla allí (el panel se ilumina mientras el ratón está sobre
+él): la ventana que mostraba ese panel ocupa su lugar.  Soltada en cualquier otro sitio, la ventana vuelve a su panel.</li>
+<li>Una ventana abierta después va al primer panel vacío — cuando no queda ninguno, <b>junto a</b> la ventana usada por última vez, no
+encima de ella: al panel de la ventana usada antes que ella, para que la ventana de la que se creó (la imagen de un perfil, la de un
+zoom…) o el archivo visto por última vez sigan a la vista.  <b>Varias ventanas en un panel</b> se apilan, con una <b>pestaña</b> para cada una encima de
+ellas: haga clic en una pestaña para traer su ventana al frente, en su × para cerrarla.</li>
+<li>Una ventana maximizada ocupa todo el área de trabajo hasta que se restaura; una ventana minimizada deja su panel a las demás ventanas
+de él.</li>
+<li><m>Ver ▸ Espacio de trabajo en cuadrícula ▸ Desactivado</m>: las ventanas vuelven a estar libres, cada una donde estaba antes de
+activar la cuadrícula (una ventana abierta desde entonces se queda donde está).  <m>Ventana ▸ Cascada</m>, <m>Ventana ▸ Mosaico horizontal</m>
+y <m>Ventana ▸ Mosaico vertical</m> también desactivan la cuadrícula.</li>
+<li><m>Ver ▸ Espacio de trabajo en cuadrícula ▸ Mostrar solo los gráficos de datos</m> (una casilla, también en la ventana de Edición):
+cada ventana muestra solo sus datos, ocupando su panel — una ventana de imagen su imagen (o su vista 3D), una ventana de curvas su
+gráfico, una ventana de rejilla, de línea, QPI o de puerta su mapa (no su espectro, sus cortes ni su vista 3D) —, con sus controles,
+paneles laterales, barra de procesamiento y pestañas fuera de la vista, para que los paneles contengan solo lo que se compara.  La
+configuración de las ventanas no cambia: desmárquela (o desactive la cuadrícula) para volver a verlas completas.  Marcada con la
+cuadrícula desactivada, la activa.  Se conserva para el próximo inicio.</li>
+</ul>
+<h3>Editar la cuadrícula</h3>
+<p><m>Ver ▸ Espacio de trabajo en cuadrícula ▸ Edición</m> (que activa la cuadrícula si estaba desactivada) dibuja los paneles sobre el área
+de trabajo, con sus números y los nombres de sus ventanas, y abre una pequeña ventana de herramientas:</p>
+<ul>
+<li><b>Tamaños</b>: arrastre una línea entre dos paneles — las ventanas la siguen al instante.  <i>Igualar tamaños</i> vuelve a dar a
+todas las columnas el mismo ancho y a todas las filas la misma altura.</li>
+<li><b>Ventanas</b>: arrastre el nombre de una ventana sobre otro panel para moverla allí (la ventana mostrada allí ocupa su lugar cuando su
+propio panel quedaría vacío).</li>
+<li><b>Paneles</b>: haga clic en un panel para elegirlo (<k>Ctrl</k>+clic: varios; clic derecho: el menú de herramientas) y luego
+<i>Dividir lado a lado</i> o <i>Dividir arriba y abajo</i> — un nuevo panel junto a él, que toma una de sus ventanas cuando tiene
+varias —, <i>Fusionar paneles</i> — los paneles elegidos se convierten en uno, con todas sus ventanas — o <i>Eliminar panel</i> (o
+pulse <k>Delete</k>; en un teclado Mac, la tecla delete) — el panel situado junto a él a lo largo de todo un lado ocupa su lugar y
+recibe sus ventanas.</li>
+<li><b>Diseños</b>: un diseño predefinido (dos lado a lado, 2 × 2, 3 × 3, un panel grande con dos o tres pequeños…), o el número de
+<i>Filas</i> y <i>Columnas</i> — una fila o una columna añadida al final, o la última eliminada, conservando los demás paneles.</li>
+<li><b>Mostrar solo los gráficos de datos</b>: la misma casilla que en el menú (arriba).</li>
+<li><i>Aceptar</i> conserva la cuadrícula (también para el próximo inicio); <i>Cancelar</i> restaura la cuadrícula y las ventanas tal como
+estaban antes de editar.</li>
+</ul>
+<tip>Una sesión guardada con la cuadrícula activada (<m>Archivo ▸ Sesión ▸ Guardar</m>) conserva la cuadrícula y el panel de cada ventana:
+al cargarla, el área de trabajo vuelve a quedar como estaba.</tip>
+<how>
+<p>La cuadrícula está formada por columnas y filas, cada una una fracción del ancho o de la altura del área de trabajo.  Un panel cubre un
+rectángulo de celdas enteras — puede abarcar varias filas y columnas — y entre todos los paneles cubren cada celda una vez.  Arrastrar una
+línea mueve la línea de la cuadrícula entre dos columnas (o filas): las dos contiguas cambian de tamaño y las demás conservan el suyo.
+Dividir un panel de una celda de ancho añade una columna (o fila) por su centro, que los demás paneles que la cruzan pasan a abarcar; una
+línea que ya no separa dos paneles se elimina.</p>
+</how>
 """),
 }

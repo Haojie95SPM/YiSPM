@@ -20,7 +20,8 @@ feedback), then redrawn at the new size in the background.
 Find (:meth:`PreviewPanel.set_find`) reads every file shown, in the background (``FIND_JOBS`` at
 a time, beside the previews), and marks on the image tiles where the spectra, lines and grids
 among them were measured, each on the nearest image that shows it
-(:func:`~yispm.processing.localize.find_on_images`): a cross, a line, a box.
+(:func:`~yispm.processing.localize.find_on_images`): a cross, a line, a box — in magenta, over the others, for the
+files selected in the list (user's wish).
 """
 
 from __future__ import annotations
@@ -61,6 +62,7 @@ SELECTED_BACKGROUND, SELECTED_BORDER = QtGui.QColor("#cce4ff"), QtGui.QColor("#0
 DARK_COLOURS = {"thumb": (QtGui.QColor("#3a3a3a"), QtGui.QColor("#5a5a5a")), "message": QtGui.QColor("#a0a0a0"),
                 "info": QtGui.QColor("#b4b4b4"), "selected": (QtGui.QColor("#1f3a5c"), QtGui.QColor("#4ea1ff"))}
 MARK_COLOUR, MARK_HALO = QtGui.QColor(0, 230, 255), QtGui.QColor(0, 0, 0)  # as Localize acquisition's marks
+MARK_SELECTED = QtGui.QColor(255, 0, 220)  # Find: the marks of the files selected in the list (user's wish)
 
 
 @dataclass(slots=True, eq=False)
@@ -170,6 +172,7 @@ class PreviewPanel(QtWidgets.QAbstractScrollArea):
         self._find_next = 0                         # the next file of the list to read
         self._find_running = 0
         self._marks: dict[Path, list[Mark]] = {}    # image -> the data found on it
+        self._found_from: list[Path] = []           # the files the marks were found among (Mark.sources: indices)
         self._find_pool = QtCore.QThreadPool(self)
         self._find_pool.setMaxThreadCount(FIND_JOBS)
         self._site_signals = _SiteSignals(self)
@@ -204,13 +207,18 @@ class PreviewPanel(QtWidgets.QAbstractScrollArea):
             self._pump()
         else:
             self._find_timer.stop()
-            self._marks = {}
+            self._marks, self._found_from = {}, []
             self.viewport().update()
             self._emit_status()
 
     def marks(self, path: Path) -> list[Mark]:
         """The data Find placed on the image ``path`` so far."""
         return self._marks.get(path, [])
+
+    def mark_selected(self, mark: Mark) -> bool:
+        """One of the files of a Find mark is selected (:meth:`set_selected`): the mark is drawn in
+        :data:`MARK_SELECTED` (user's wish)."""
+        return any(self._is_selected(self._found_from[k]) for k in mark.sources)
 
     def set_options(self, options: dict[str, bool]) -> None:
         """Change the thumbnail processing; the thumbnails are redrawn as they are needed."""
@@ -271,7 +279,7 @@ class PreviewPanel(QtWidgets.QAbstractScrollArea):
         self._previews.clear()
         self._memory = 0
         self._sites.clear()
-        self._marks = {}
+        self._marks, self._found_from = {}, []
         self._find_next = self._find_running = 0
         self._find_timer.stop()
         self._stopped = False
@@ -279,8 +287,8 @@ class PreviewPanel(QtWidgets.QAbstractScrollArea):
         self.viewport().update()
 
     def set_selected(self, is_selected: Callable[[Path], bool]) -> None:
-        """The tiles highlighted: ``is_selected(path)``, asked for the tiles in view only (a selection of
-        100 000 files is not copied at each click)."""
+        """The tiles highlighted, and the Find marks of their files (:meth:`mark_selected`): ``is_selected(path)``,
+        asked for the tiles and marks in view only (a selection of 100 000 files is not copied at each click)."""
         self._is_selected = is_selected
         self.viewport().update()
 
@@ -427,27 +435,31 @@ class PreviewPanel(QtWidgets.QAbstractScrollArea):
 
     def _draw_marks(self, painter: QtGui.QPainter, target: QtCore.QRect, marks: list[Mark]) -> None:
         """Find's marks on the thumbnail drawn in ``target``, as Localize acquisition draws them: a cross where
-        curves were measured, the line of a line spectroscopy, the box of a grid."""
+        curves were measured, the line of a line spectroscopy, the box of a grid; those of the files selected in
+        :data:`MARK_SELECTED`, over the others (user's wish)."""
         def at(fx: float, fy: float) -> QtCore.QPointF:
             return QtCore.QPointF(target.x() + fx * target.width(), target.y() + (1 - fy) * target.height())
 
         arm = max(3.0, self._size / 32)
+        chosen = [self.mark_selected(mark) for mark in marks]
         painter.save()
         painter.setClipRect(target)
         painter.setRenderHint(QtGui.QPainter.RenderHint.Antialiasing)
         painter.setBrush(QtCore.Qt.BrushStyle.NoBrush)
-        for colour, width in ((MARK_HALO, 3.0), (MARK_COLOUR, 1.4)):
-            painter.setPen(QtGui.QPen(colour, width))
-            for mark in marks:
-                points = [at(*place) for place in mark.places]
-                if mark.kind == "points":
-                    for p in points:
-                        painter.drawLine(p - QtCore.QPointF(arm, 0), p + QtCore.QPointF(arm, 0))
-                        painter.drawLine(p - QtCore.QPointF(0, arm), p + QtCore.QPointF(0, arm))
-                elif mark.kind == "line":
-                    painter.drawLine(points[0], points[1])
-                else:
-                    painter.drawPolygon(QtGui.QPolygonF(points))
+        for selected, mark_colour in ((False, MARK_COLOUR), (True, MARK_SELECTED)):
+            group = [mark for mark, on in zip(marks, chosen) if on == selected]
+            for colour, width in ((MARK_HALO, 3.0), (mark_colour, 1.4)):
+                painter.setPen(QtGui.QPen(colour, width))
+                for mark in group:
+                    points = [at(*place) for place in mark.places]
+                    if mark.kind == "points":
+                        for p in points:
+                            painter.drawLine(p - QtCore.QPointF(arm, 0), p + QtCore.QPointF(arm, 0))
+                            painter.drawLine(p - QtCore.QPointF(0, arm), p + QtCore.QPointF(0, arm))
+                    elif mark.kind == "line":
+                        painter.drawLine(points[0], points[1])
+                    else:
+                        painter.drawPolygon(QtGui.QPolygonF(points))
         painter.restore()
 
     def _message(self, path: Path, preview: TilePreview | None) -> str:
@@ -573,6 +585,7 @@ class PreviewPanel(QtWidgets.QAbstractScrollArea):
         paths = [path for path in self._paths if path in self._sites]
         found = find_on_images([self._sites[path] for path in paths])
         self._marks = {paths[index]: marks for index, marks in found.items()}
+        self._found_from = paths
         self.viewport().update()
         self._emit_status()
 

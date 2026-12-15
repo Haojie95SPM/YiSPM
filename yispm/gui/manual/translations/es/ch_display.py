@@ -111,7 +111,7 @@ sobre la señal real y el pico espurio simplemente queda saturado.  (O repare an
 </example>
 """),
     'display.image-style': (
-        'f27099a941',
+        '0233f456a9',
         'Configuración de dibujo de imagen (ejes, títulos, tamaño de imagen)',
         'Los cuatro ejes de un mapa, sus números, marcas, títulos y fuentes, las escalas logarítmicas, el tamaño exacto de la imagen y los aspectos guardados.',
         """
@@ -140,10 +140,14 @@ funcionan las etiquetas HTML.</li>
 <li>La <b>fuente</b> (títulos, números, textos y barra de color), el tamaño de los números y de los títulos, títulos en
 negrita o cursiva, la <b>unidad en los títulos</b>: X (nm), X [nm] o X / nm.</li>
 <li>Ancho de la línea del eje, ancho y longitud de las marcas; los colores de las líneas, de los números y de los
-títulos.</li>
+títulos, y el del <b>fondo</b> alrededor y detrás del mapa (sus márgenes, ejes y barra de color; p. ej. oscuro para
+diapositivas o pantallas).  En <i>Auto</i> son los del programa — claros u oscuros según el tema, claros en las copias
+(<m>Ver ▸ Tema ▸ Colores de los gráficos</m>); sobre un fondo elegido, las líneas, números y títulos que siguen en <i>Auto</i>
+contrastan con él (claros sobre uno oscuro) y siguen siendo legibles.  Un fondo elegido aparece en las copias como imagen; las
+copias vectoriales quedan transparentes alrededor del mapa, como en los gráficos.</li>
 </ul>
 <h3>Pestaña Configuración guardada</h3>
-<p><b>Estilo de revista</b> (negro, números en Arial de 9 pt y títulos de 10 pt, números redondos, marcas hacia fuera en
+<p><b>Estilo de revista</b> (negro sobre blanco, números en Arial de 9 pt y títulos de 10 pt, números redondos, marcas hacia fuera en
 los ejes inferior e izquierdo); <b>Guardar… / Cargar…</b> el aspecto en un archivo; <b>Establecer como predeterminado para
 mapas nuevos</b> / <b>Aspecto del programa para mapas nuevos</b>.  <b>Aceptar para todos</b> da el aspecto a todos los
 mapas del área de trabajo.  Cada mapa conserva sus propios títulos, escalas logarítmicas, textos y tamaño de imagen.</p>
@@ -387,7 +391,7 @@ La oclusión y las sombras se calculan una vez por imagen, escala y luz.  Los da
 </how>
 """),
     'display.curve-style': (
-        'b09c95f0ea',
+        '75f4077e6f',
         'Configuración de dibujo de curvas (el aspecto de los gráficos)',
         'Colores, líneas, símbolos, barras de error, ejes, marcas, leyenda, textos y flechas, fuentes y el tamaño del gráfico en cm.',
         """
@@ -397,8 +401,9 @@ el aspecto del gráfico en el que se hizo clic por última vez, en seis pestaña
 instante; <i>Aceptar</i> lo conserva, <i>Cancelar</i> restituye el aspecto, <i>Aceptar para todos</i> lo da a todos los
 gráficos, <i>Predeterminado</i> muestra el aspecto del programa.</p>
 <h3>Color y configuración general</h3>
-<p>Colores del fondo, del marco, de los títulos, de la cuadrícula y de los números (<i>Colores de impresión</i>: negro
-sobre blanco); líneas / círculos / líneas y círculos / barras; el <b>gráfico en cascada</b>: cada curva desplazada
+<p>Colores del fondo, del marco, de los títulos, de la cuadrícula y de los números — cada uno en <i>Auto</i> al principio: los
+del programa, claros u oscuros según el tema (<i>Colores predeterminados</i>: todos en Auto de nuevo; <i>Colores de impresión</i>:
+negro sobre blanco); líneas / círculos / líneas y círculos / barras; el <b>gráfico en cascada</b>: cada curva desplazada
 respecto a la anterior en un paso a lo largo de X y / o de Y (escrito con su unidad, p. ej. <i>0.5 nA</i>), para espectros
 apilados.  <b>Curvas coloreadas con una paleta</b>: cualquier paleta de la carpeta de paletas (como en
 <i>Configuración de la paleta</i>), invertida o no: <i>un color por curva</i>, del extremo bajo al extremo alto de la

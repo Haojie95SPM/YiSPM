@@ -1,11 +1,12 @@
 # YiSPM — Copyright © 2026 Haojie Guo. Licensed under the GNU GPL v3 or later: see the LICENSE file.
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Advanced process ▸ Synthetic image (user's wish): images made from a model — an atomic lattice (with a domain wall,
-a periodic modulation, vacancies), plane waves (a table of waves, each changed with the image following at once),
-steps, islands and bumps, a moiré lattice of twisted layers (:mod:`.moire_tools`) —, with a tilt and noise if wanted; the image and its Fourier transform shown as the settings
-change; *Create window* opens it as an image window (the window stays open: another image can be made).  No data window
-is needed.  The computations are in :mod:`yispm.processing.synthesis`; the lattices are those of Process ▸ Lattice
-(:mod:`.lattice`): the kinds, their cells and the materials.
+"""Advanced process ▸ Miscellaneous ▸ Synthetic image (user's wish): images made from a model — an atomic lattice (with
+a domain wall, a periodic modulation, vacancies), plane waves (a table of waves, each changed with the image following
+at once), steps, islands and bumps, a moiré lattice of twisted layers (:mod:`.moire_tools`) —, with a tilt and noise if
+wanted; the image and its Fourier transform shown as the settings change; *Create window* opens it as an image window
+(the window stays open: another image can be made).  No data window is needed.  The computations are in
+:mod:`yispm.processing.synthesis`; the lattices are those of Process ▸ Lattice (:mod:`.lattice`): the kinds, their cells
+and the materials.
 """
 
 from __future__ import annotations

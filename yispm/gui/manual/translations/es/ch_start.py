@@ -16,7 +16,7 @@ detalles.  [[start.concepts]] explica las pocas ideas que sigue toda herramienta
 muestra», las ventanas nuevas, las unidades): léalo una vez y el resto del programa se comportará como usted espera.</p>
 """),
     'start.window': (
-        '8e1f232113',
+        'a77b6826c9',
         'La ventana principal',
         'Menús, barras de herramientas, el área de trabajo con sus ventanas y la barra de estado.',
         """
@@ -61,13 +61,14 @@ Extragrande (40 px) en las barras de herramientas de imagen y de curvas (se cons
 distribuyen de nuevo según el ancho de la ventana: con iconos más pequeños pueden caber todas en una sola fila, y con iconos más
 grandes hacen falta más filas (las herramientas de imagen con <m>Ver ▸ Barra de herramientas de imagen completa</m>; véase
 [[windows.toolbars]]).</li>
-<li><m>Ver ▸ Tema</m>: <b>Auto</b> (claro u oscuro según la configuración del sistema, y lo sigue cuando esta cambia — al principio),
-<b>Claro</b>, <b>Oscuro</b>, <b>Horario claro / oscuro</b> o <b>Diseño personalizado</b>: los colores de las ventanas, los menús, las
+<li><m>Ver ▸ Tema</m>: <b>Auto</b> (claro u oscuro según la configuración del sistema, y lo sigue cuando esta cambia),
+<b>Claro</b> (al principio), <b>Oscuro</b>, <b>Horario claro / oscuro</b> o <b>Diseño personalizado</b>: los colores de las ventanas, los menús, las
 barras de herramientas y los cuadros de diálogo (se conservan para el próximo inicio).  <b>Horario claro / oscuro</b> pide un horario
 — la hora a la que empieza el tema claro y la hora a la que empieza el oscuro (p. ej. 07:00 y 19:00; cada uno rige hasta que empieza
 el otro, también pasada la medianoche) — y lo sigue mientras el programa se ejecuta; si se elige de nuevo, vuelve a pedir el horario.
-Los gráficos y los mapas conservan sus propios colores (figuras blancas, tal como se copian y se imprimen), y el manual su página
-blanca; las indicaciones grises y las notas de colores se aclaran sobre un fondo oscuro.</li>
+Los gráficos y los mapas lo siguen con colores propios — oscuros con el tema oscuro, claros en sus copias
+(<m>Ver ▸ Tema ▸ Colores de los gráficos</m>) —, y el manual conserva su página blanca; las indicaciones grises y las notas de colores se aclaran sobre un fondo
+oscuro.</li>
 <li><m>Ver ▸ Tema ▸ Diseño personalizado</m>: el color de cada parte del programa, elegido una por una — el programa conserva su aspecto
 y su disposición (su estilo, espaciado, tamaños y fuentes, como con Claro y Oscuro): solo cambian sus colores.  Parta de un diseño —
 los clásicos (Light, Dark, Midnight, Graphite, Ocean, Forest, Sand, Rose, Lavender, High contrast), los suaves y pastel (Blossom, Candy,
@@ -91,13 +92,20 @@ otros temas</i> mantiene el color y la imagen con Auto, Claro, Oscuro y el horar
 estaba.  <b>Guardar diseño...</b> y <b>Cargar diseño...</b> llevan un diseño a otro equipo (un archivo .json).  Las partes que el
 sistema dibuja con tonos propios — las pestañas, las barras de desplazamiento, el elemento señalado en un menú, las barras de título
 de las ventanas — conservan esos tonos, sobre los colores de las ventanas.  Si se elige de nuevo, abre el diseño para modificarlo.</li>
+<li><m>Ver ▸ Tema ▸ Colores de los gráficos</m>: los colores del programa para gráficos y mapas — fondo, líneas del eje y marcas,
+números, títulos, líneas de cuadrícula — para el tema claro y para el oscuro, cada uno elegido con un clic (<i>Colores
+predeterminados</i>: blanco y negro, gris oscuro y gris claro).  <i>Gráficos y mapas oscuros con el tema oscuro</i> (activado al
+principio; desactivado: los colores claros con cualquier tema); <i>Copias e imágenes guardadas con los colores claros</i> (activado al
+principio: Edición ▸ Copiar, Guardar como y la exportación por lotes dan figuras blancas para artículos sea cual sea el tema;
+desactivado: tal como se muestran).  Solo siguen los colores que nadie ha elegido: los fijados en la configuración de dibujo de curvas o
+de imagen se quedan como se fijaron.  Los gráficos y mapas abiertos siguen cada cambio.</li>
 <li><m>Ver ▸ Principal</m>: mostrar u ocultar la barra de herramientas principal; <m>Ver ▸ Barra de estado</m>: mostrar u ocultar la
 barra de estado.</li>
 <li><m>Ver ▸ Posición de la barra de herramientas</m>: todas las barras de herramientas <i>Arriba</i> (al principio) o <i>Abajo</i> del
 área de trabajo, en horizontal, o a la <i>Izquierda</i> o a la <i>Derecha</i>, en vertical (véase [[windows.toolbars]]).</li>
 <li><m>Ver ▸ Barra de herramientas de imagen completa</m>: cuando la barra de herramientas de imagen es más ancha que la ventana, sus
-últimas herramientas pasan a las filas inferiores — tantas como hagan falta — en lugar de ocultarse tras el botón » (véase
-[[windows.toolbars]]).</li>
+últimas herramientas pasan a las filas inferiores — tantas como hagan falta — en lugar de ocultarse tras el botón » (marcada al
+principio; véase [[windows.toolbars]]).</li>
 </ul>
 """),
     'start.first-image': (

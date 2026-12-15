@@ -90,6 +90,9 @@ from .image_transforms import (MERGE_DEFAULT, ROTATIONS, ImageRecalibrateDialog,
                                RotateDialog, SymmetrizeDialog, mirrored_image, origin_pixel, pixel_of,
                                recalibrated_image, redimensioned_image, rotated_image, symmetrized_image)
 from .profiles import ProfileManager
+from .centred_zoom import CentredZoomDialog
+from .shape_zoom import ShapeZoomDialog, same_units, shape_note
+from ..processing.shapes import fill_outside
 from .localize import LocalizationManager, LocalizeDialog, linked_image
 from .image_style import ContourLinesDialog, ImageDrawSettingsDialog, ImageText, ImageTextsDialog
 from .text_generator import SESSION_KEY as TEXT_GENERATOR_KEY, TextChoice, TextGeneratorDialog, html_text, marked_text
@@ -108,7 +111,8 @@ from .mfm_tools import MFM_DIALOGS
 from .nanomech_tools import NANO_TOOLS
 from .isosurface_dialog import IsosurfaceDialog
 from .video import ExportVideoDialog, frame_source
-from . import custom_design, feedback, language, launch, portable, theme, watermark, window_icon
+from . import custom_design, feedback, graph_colours, grid_workspace, language, launch, portable, theme, watermark, \
+    window_icon
 from .tool_rows import ToolRows
 from .icons import data_readout_icon, intensity_histogram_icon, lattice_icon, measure_data_icon, symmetrize_icon
 from .lattice import LatticeDialog
@@ -124,7 +128,8 @@ from .icons import (average_frames_icon, average_images_icon, frame_to_image_ico
                     roughness_icon,
                     flatten_icon, gaussian_smooth_icon, global_fit2_icon, global_plane_icon, global_poly_fit_icon,
                     local_poly_fit_icon,
-                    image_derivative_advanced_icon, image_derivative_icon, image_smooth_icon, image_zoom_icon,
+                    image_derivative_advanced_icon, image_derivative_icon, image_smooth_icon, image_zoom_icon, centred_zoom_icon,
+                    polygon_zoom_icon,
                     invert_x_icon, local_fit2_icon, local_plane_icon, matrix_convolution_icon, multiple_zoom_icon,
                     invert_y_icon, measure_icon, merge_curves_icon, palette_settings_icon, subtract_curve_icon,
                     point_measure_icon, preview_size_icon, reverse_icon, settings_3d_icon, show_average_icon,
@@ -154,7 +159,9 @@ TOOL_BAR_AREA_KEY = "view/tool_bar_area"
 # every frame, Zoom / Rotate / Recalibrate open a new movie, 2D FFT and Profile take the frame shown.
 MOVIE_TOOLS = frozenset({"plane", "local_plane", "fit2", "local_fit2", POLY_FIT, LOCAL_POLY_FIT, "flatten", "equalize",
                          "derivative",
-                         "derivative_advanced", "smooth", "zoom", "profile", "fft2d", "rotate_90", "rotate_-90",
+                         "derivative_advanced", "smooth", "zoom", "centred_zoom", "polygon_zoom", "profile", "fft2d",
+                         "rotate_90",
+                         "rotate_-90",
                          "rotate_180", "rotate_angle", "image_recalibrate",
                          # (user's wish) Nonlinear filters on every frame, Mirror: a new movie of every frame mirrored,
                          # Find Maximum and Minimum on the frame shown (found again in its area at each frame)
@@ -175,7 +182,9 @@ MAP_READING = frozenset({"data_readout", "measure_data"})
 # 180°, by an angle) opens a new grid of every map turned (user's wish).  A QPI stack takes the others (user's wish):
 # its line cut, dispersion, 3D view and Fourier transform take the maps as processed; Mirror keeps its cut mirrored.
 GRID_ROTATIONS = frozenset({"rotate_90", "rotate_-90", "rotate_180", "rotate_angle"})
-GRID_TOOLS = frozenset({"plane", "zoom", "smooth", "flatten", "equalize", "image_redimension", "image_recalibrate",
+GRID_TOOLS = frozenset({"plane", "zoom", "centred_zoom", "polygon_zoom", "smooth", "flatten", "equalize",
+                        "image_redimension",
+                        "image_recalibrate",
                         "profile", "extremes", "fft2d", "gaussian_smooth", "matrix_convolution"}) | MAP_FILTERS \
     | MIRRORS | MAP_READING | GRID_ROTATIONS
 QPI_LEFT_OUT = frozenset({"image_redimension", "image_recalibrate"}) | GRID_ROTATIONS  # (a QPI window: a stack of its
@@ -187,7 +196,8 @@ MASK_USES = ("mask_fill", "mask_plane", "mask_fit2", "mask_remove")  # Process �
 # quarter turn only: the axes swap; 2D FFT, Profile and Find Maximum and Minimum take the map as shown (a profile:
 # against its X or Y quantity when horizontal or vertical, else against the distance in pixels).  A gate dependent STS
 # map takes them all too (user's wish): the gate voltage is its place along the line.
-LINE_TOOLS = frozenset({"plane", "zoom", "smooth", "flatten", "equalize", "fft2d", "rotate_90", "rotate_-90",
+LINE_TOOLS = frozenset({"plane", "zoom", "centred_zoom", "smooth", "flatten", "equalize", "fft2d", "rotate_90",
+                        "rotate_-90",
                         "image_redimension", "image_recalibrate", "profile", "extremes"}) | MAP_FILTERS | MIRRORS \
     | MAP_READING
 
@@ -233,16 +243,23 @@ class MainWindow(QtWidgets.QMainWindow):
         # View ▸ Theme (user's wish): Auto (the system's), Light, Dark, Light / Dark Schedule, Custom design — before
         # the windows are made
         self._theme = theme.saved_theme(self.settings)
+        if not self.settings.contains(theme.SETTINGS_KEY):  # (the first start: Light, user's wish — kept from now on)
+            self.settings.setValue(theme.SETTINGS_KEY, self._theme)
         self._scheduled_theme = ""  # (the schedule: the theme it gives now, "light" or "dark")
         self._theme_timer = QtCore.QTimer(self)  # (the schedule followed while the program runs)
         self._theme_timer.setInterval(20_000)
         self._theme_timer.timeout.connect(self._follow_theme_schedule)
+        # View ▸ Theme ▸ Graph Colours (user's wish): the graphs and maps follow the program's colours — dark with the
+        # dark theme (the theme's every change gives them its colours: .theme.ThemeAdapter), their copies light
+        graph_colours.install(self.settings, theme.is_dark())
         self._apply_theme()
         # (window, graph, its mouse mode, the other windows of Multiple zoom — None for Zoom) while Curves ▸ Zoom or
         # Multiple zoom waits for a rectangle
         self._zoom = None
         self._local_plane = None  # (image window, AreaSelection) while Local plane / Fit 2nd (local) waits for areas
         self._image_zoom = None   # (image window, ZoomSelection, "zoom" / "multiple_zoom") while a zoom is drawn
+        self._centred_zoom: CentredZoomDialog | None = None  # the window of Centred zoom, while it is open
+        self._shape_zoom: ShapeZoomDialog | None = None  # the window of Polygon zoom, while it is open
         self._profile = None      # (image window, ProfileSelection, "profile" / "multiple_profile") while lines are drawn
         self._placing_profiles = False  # profile windows being opened: the image keeps its Profile tool
         self._extremes = None     # [window, ZoomSelection, marks, last area] while Find Maximum and Minimum is on
@@ -297,6 +314,8 @@ class MainWindow(QtWidgets.QMainWindow):
             self.restoreGeometry(geometry)
         else:
             self.resize(1280, 800)
+        if self.grid_workspace.saved_on():  # (View ▸ Grid Workspace on when the program closed: on again)
+            self.grid_workspace.turn_on()
         if open_browser:
             QtCore.QTimer.singleShot(0, self, self.open_browser)  # (self as context: cancelled if it is deleted)
 
@@ -367,7 +386,7 @@ class MainWindow(QtWidgets.QMainWindow):
         self.addAction(self.act_rename_window)  # (F2 works before the Window menu was ever opened)
         # Window menu: arrange the windows of the workspace
         self.act_cascade = QtGui.QAction(window_layout_icon("cascade"), "&Cascade", self,
-                                         triggered=self.mdi.cascadeSubWindows)
+                                         triggered=lambda: self.cascade_windows())
         self.act_cascade.setStatusTip("Arrange the windows overlapping, each one's title bar visible")
         self.act_tile_horizontal = QtGui.QAction(window_layout_icon("horizontal"), "Tile &Horizontally", self,
                                                  triggered=lambda: self.tile_windows(vertical=False))
@@ -377,6 +396,33 @@ class MainWindow(QtWidgets.QMainWindow):
                                                triggered=lambda: self.tile_windows(vertical=True))
         self.act_tile_vertical.setStatusTip("Arrange the windows side by side, each the full height "
                                             "(many windows: a grid with more columns than rows)")
+        # View ▸ Grid Workspace (user's wish): the windows fixed in a grid of panels, side by side, the grid edited on
+        # the workspace (:mod:`.grid_workspace`)
+        self.grid_workspace = grid_workspace.GridWorkspace(self.mdi, self.settings, self)
+        self.grid_workspace.message.connect(lambda text: self.statusBar().showMessage(text, 8000))
+        self.grid_workspace.changed.connect(self._grid_workspace_changed)
+        self.grid_group = QtGui.QActionGroup(self)
+        self.act_grid_on = QtGui.QAction("On", self, checkable=True, triggered=lambda: self.set_grid_workspace(True))
+        self.act_grid_on.setStatusTip("Arrange the windows of the workspace in a grid of panels, each window fixed in "
+                                      "its panel, all side by side in view (the grid of the last time; kept for the "
+                                      "next start)")
+        self.act_grid_off = QtGui.QAction("Off", self, checkable=True, checked=True,
+                                          triggered=lambda: self.set_grid_workspace(False))
+        self.act_grid_off.setStatusTip("The windows free again, each back where it was before the grid was turned on")
+        for action in (self.act_grid_on, self.act_grid_off):
+            self.grid_group.addAction(action)
+        # (user's wish) each window of the grid its data plot alone — also a tick box of Edit
+        self.act_grid_plots_only = QtGui.QAction("Show only the data plots", self, checkable=True,
+                                                 checked=self.grid_workspace.plots_only,
+                                                 triggered=lambda on: self.set_grid_plots_only(on))
+        self.act_grid_plots_only.setStatusTip("Each window of the grid shows its data plot alone, filling its panel: "
+                                              "an image window its image, a window of curves its graph, a grid, line "
+                                              "or QPI window its map — its controls, side panels and tabs out of sight "
+                                              "(the grid turned on if it was off)")
+        self.act_grid_edit = QtGui.QAction("Edit...", self, triggered=lambda: self.grid_workspace_editor())
+        self.act_grid_edit.setStatusTip("Edit the grid of panels on the workspace: drag the lines between panels to "
+                                        "resize them and windows from panel to panel; split, merge or remove panels; "
+                                        "choose rows and columns or a ready-made layout")
         self.act_manual = QtGui.QAction(user_manual_icon(), "&User manual...", self,
                                         shortcut=QtGui.QKeySequence.StandardKey.HelpContents,
                                         triggered=lambda: self.show_manual())
@@ -499,6 +545,14 @@ class MainWindow(QtWidgets.QMainWindow):
             self.theme_group.addAction(action)
             self.theme_actions[key] = action
         self.theme_actions[self._theme].setChecked(True)
+        # The colours of graphs and maps for the light and the dark theme (user's wish)
+        self.act_graph_colours = QtGui.QAction("Graph Colours...", self)
+        tip = ("Graph colours: the program's colours of graphs and maps — background, axis lines and ticks, numbers, "
+               "titles, grid lines — for the light and for the dark theme; whether they turn dark with the dark theme, "
+               "and whether their copies and saved pictures keep the light colours")
+        self.act_graph_colours.setStatusTip(tip)
+        self.act_graph_colours.setToolTip(tip)
+        self.act_graph_colours.triggered.connect(self.graph_colours_dialog)
 
     def _build_menus(self) -> None:
         bar = self.menuBar()
@@ -534,11 +588,18 @@ class MainWindow(QtWidgets.QMainWindow):
         area_menu = view_menu.addMenu("Tool Bar Position")
         area_menu.addActions(list(self.tool_bar_area_actions.values()))
         self.tool_bar_area_menu = area_menu
+        workspace_menu = view_menu.addMenu("Grid Workspace")  # (user's wish: On, Off, data plots only, Edit...)
+        workspace_menu.addActions([self.act_grid_on, self.act_grid_off])
+        workspace_menu.addSeparator()
+        workspace_menu.addActions([self.act_grid_plots_only, self.act_grid_edit])
+        self.grid_workspace_menu = workspace_menu  # (self.grid_menu: Process ▸ Grid Spectroscopy)
         theme_menu = view_menu.addMenu("Theme")
         theme_menu.setToolTipsVisible(True)
         theme_menu.addActions([self.theme_actions[key] for key in theme.THEMES if key != "design"])
         theme_menu.addSeparator()
         theme_menu.addAction(self.theme_actions["design"])
+        theme_menu.addSeparator()
+        theme_menu.addAction(self.act_graph_colours)
         self._build_process_menu(bar.addMenu("&Process"))  # more tools (filters, FFT...) to come
         # Advanced process: the advanced tools (user's wish) — fitting, peaks and baselines of curve windows
         self.advanced_menu = bar.addMenu("&Advanced process")
@@ -806,9 +867,14 @@ class MainWindow(QtWidgets.QMainWindow):
             action.setToolTip(tip)
             self.nanomech_actions[key] = action
         menu.addSeparator()
+        # Miscellaneous (user's wish): the tools that are not SPM processing — synthetic images, colour palettes, the
+        # outlines of vdW heterostructures on their optical picture
+        self.misc_menu = QtWidgets.QMenu("&Miscellaneous", menu)
+        self.misc_menu.setToolTipsVisible(True)
+        menu.addMenu(self.misc_menu)
         # Synthetic image (user's wish): an image made from a model — a lattice, plane waves, steps, islands — to try
         # the tools on (no window of the workspace needed; one window, kept open)
-        self.act_synthetic = menu.addAction("Synthetic &image...", lambda: self.synthetic_image_dialog())
+        self.act_synthetic = self.misc_menu.addAction("Synthetic &image...", lambda: self.synthetic_image_dialog())
         self.act_synthetic.setStatusTip(
             "Synthetic image: an image made from a model — an atomic lattice (any kind or a material, with a domain "
             "wall, a periodic distortion or modulation, vacancies), plane waves (amplitude, period, direction and "
@@ -818,9 +884,9 @@ class MainWindow(QtWidgets.QMainWindow):
             "image whose answer is known, to try the tools on)")
         self._synthetic_dialog: SyntheticImageDialog | None = None
         # Color palette generator: colour palettes of their own (no window of the workspace needed)
-        self.palette_menu = QtWidgets.QMenu("Color &palette generator", menu)
+        self.palette_menu = QtWidgets.QMenu("Color &palette generator", self.misc_menu)
         self.palette_menu.setToolTipsVisible(True)
-        menu.addMenu(self.palette_menu)
+        self.misc_menu.addMenu(self.palette_menu)
         self.act_palette_image = self.palette_menu.addAction("Palette from &image...",
                                                              lambda: self.palette_generator_dialog("image"))
         self.act_palette_image.setStatusTip(
@@ -834,13 +900,26 @@ class MainWindow(QtWidgets.QMainWindow):
             "points chosen — saved as a *.lut palette (straight in the palettes folder if wanted), a *.pal colour "
             "table or a *.cpal colour ramp")
         self._palette_generators: dict[str, PaletteGeneratorDialog] = {}  # source -> its window (one each)
+        self.misc_menu.addSeparator()
+        # vdW heterostructures edges (user's wish): the edges of the 2D materials of a stack drawn on its optical
+        # picture, from AFM images of it and from the picture (one window, kept open)
+        self.act_vdw_edges = self.misc_menu.addAction("&vdW heterostructures edges...",
+                                                      lambda: self.heterostructure_dialog())
+        self.act_vdw_edges.setStatusTip(
+            "vdW heterostructures edges: the edges of the 2D materials of a van der Waals stack (graphene, hBN, "
+            "graphite...) drawn on its optical picture — the AFM images of the workspace (topography, phase, "
+            "amplitude...) put on the picture at their true size (dragged, aligned automatically or by point pairs), "
+            "each material found from points picked on them and on the picture (the metal contacts left out if "
+            "wanted); the lines styled (colour, width, solid, dashed...) and adjusted by hand; Create window opens the "
+            "picture with the outlines and their legend")
+        self._heterostructure_dialog = None
         for action in (*self.advanced_actions, self.act_gap_fit, self.act_gap_batch, self.act_kondo_fit,
                        self.act_kondo_batch,
                        self.act_gate_sts, self.act_gate_imaging, self.act_lawler_fujita, self.act_qpi,
                        self.act_gpa_image, self.act_gpa_stack,
                        self.act_gap_map, self.act_fit_map, self.act_feature_map, self.act_ratio_map, self.act_radial, self.act_isosurface,
                        self.act_force, self.act_kpfm, self.act_synthetic, self.act_palette_image,
-                       self.act_palette_matplotlib):
+                       self.act_palette_matplotlib, self.act_vdw_edges):
             action.setToolTip(action.statusTip())
         menu.aboutToShow.connect(self._update_advanced_actions)
         self.mdi.subWindowActivated.connect(self._update_advanced_actions)
@@ -1047,7 +1126,7 @@ class MainWindow(QtWidgets.QMainWindow):
         return self._show_panel(dialog, f"{cls.TITLE}: check the settings; Create window opens the result")
 
     def palette_generator_dialog(self, source: str = "image") -> PaletteGeneratorDialog:
-        """Advanced process ▸ Color palette generator ▸ Palette from image / from Matplotlib
+        """Advanced process ▸ Miscellaneous ▸ Color palette generator ▸ Palette from image / from Matplotlib
         (:class:`.palette_generator.PaletteGeneratorDialog`): one window each, not tied to the windows of the
         workspace (shown again when open)."""
         dialog = self._palette_generators.get(source)
@@ -1069,8 +1148,8 @@ class MainWindow(QtWidgets.QMainWindow):
         return dialog
 
     def synthetic_image_dialog(self) -> SyntheticImageDialog:
-        """Advanced process ▸ Synthetic image (:class:`.synthesis_dialog.SyntheticImageDialog`): one window, not tied
-        to the windows of the workspace (shown again when open); Create window opens its image."""
+        """Advanced process ▸ Miscellaneous ▸ Synthetic image (:class:`.synthesis_dialog.SyntheticImageDialog`): one
+        window, not tied to the windows of the workspace (shown again when open); Create window opens its image."""
         dialog = self._synthetic_dialog
         if dialog is not None:
             try:
@@ -1089,6 +1168,33 @@ class MainWindow(QtWidgets.QMainWindow):
     def _forget_synthetic(self, dialog) -> None:
         if self._synthetic_dialog is dialog:
             self._synthetic_dialog = None
+
+    def heterostructure_dialog(self):
+        """Advanced process ▸ Miscellaneous ▸ vdW heterostructures edges
+        (:class:`.heterostructure_dialog.HeterostructureDialog`): one window, not tied to a window of the workspace
+        (shown again when open, its AFM images listed again); Create window opens the picture with the outlines."""
+        dialog = self._heterostructure_dialog
+        if dialog is not None:
+            try:
+                dialog.show()
+                dialog.raise_()
+                dialog.activateWindow()
+                dialog.refresh_sources()
+                return dialog
+            except RuntimeError:  # (already gone)
+                pass
+        from .heterostructure_dialog import HeterostructureDialog  # (here: the start-up stays quick)
+
+        dialog = HeterostructureDialog(lambda: [w for w in self.image_windows() if not isinstance(w, MovieWindow)],
+                                       parent=self, store=self.settings, active=self.active_data_window())
+        dialog.destroyed.connect(lambda *_args, d=dialog: self._forget_heterostructure(d))
+        self._heterostructure_dialog = dialog
+        return self._show_panel(dialog, "vdW heterostructures edges: tick the AFM images, open the optical picture, "
+                                        "place the AFM frames on it and click each material")
+
+    def _forget_heterostructure(self, dialog) -> None:
+        if self._heterostructure_dialog is dialog:
+            self._heterostructure_dialog = None
 
     def custom_fit_dialog(self) -> CustomFitDialog | None:
         """Advanced process ▸ Fitting ▸ Custom defined fit of the active window of curves: a function written by the
@@ -1765,6 +1871,20 @@ class MainWindow(QtWidgets.QMainWindow):
             "Multiple zoom: choose the images, then drag the area on the active one: the same area is shown on "
             "the others, and each image opens zoomed in a new window (Esc cancels)")
         self.process_actions["multiple_zoom"].setIconText("Multiple zoom")
+        # Centred zoom (user's wish): an area of the size typed about a centre (the image's, or clicked on it)
+        self.process_actions["centred_zoom"] = menu.addAction("Centre&d Zoom...", self.centred_zoom)
+        self.process_actions["centred_zoom"].setStatusTip(
+            "Centred zoom: the area of the size typed along X and Y, about the centre of the image or a point clicked "
+            "on it, symmetric or reaching its own distance on each side (−X, +X, −Y, +Y), opens in a new window — on "
+            "the image of the active window")
+        self.process_actions["centred_zoom"].setIconText("Centred zoom")
+        # Polygon zoom (user's wish): a part of the image in a shape — circle, ellipse, rectangle, polygon, star
+        self.process_actions["polygon_zoom"] = menu.addAction("Pol&ygon Zoom...", self.polygon_zoom)
+        self.process_actions["polygon_zoom"].setStatusTip(
+            "Polygon zoom: the part of the image inside a circle, an ellipse, a rectangle, a regular polygon or a star "
+            "(its centre, size, sides and angle typed, or the shape dragged on the image) opens in a new window, the "
+            "pixels outside without data — on the image of the active window")
+        self.process_actions["polygon_zoom"].setIconText("Polygon zoom")
         # Profile and Multiple profile: lines clicked on the image, each one's profile in a new window
         self.process_actions["profile"] = menu.addAction("&Profile", self.toggle_profile)
         self.process_actions["profile"].setStatusTip(
@@ -2496,7 +2616,8 @@ class MainWindow(QtWidgets.QMainWindow):
         units = {d: prefixed_unit(abs(size), plot.labels[d][1]) for d, size in (("x", w), ("y", h))}
         dialog = ImageDrawSettingsDialog(plot.draw_style(), titles, possible, log_note=note,
                                          apply=plot.set_draw_style, parent=self, units=units,
-                                         image_area=plot.image_area(), aspect=plot.fixed_aspect())
+                                         image_area=plot.image_area(), aspect=plot.fixed_aspect(),
+                                         palette=graph_colours.of(plot))
         dialog.show_axis(side)
         source = next((sub for sub in self.data_windows() if sub.widget() is widget), None)
         size_before = source.size() if source is not None else None  # (Cancel: the window's size again)
@@ -2952,6 +3073,7 @@ class MainWindow(QtWidgets.QMainWindow):
         selection.hint.connect(lambda text: self.statusBar().showMessage(text, 20000))
         self._local_plane, self._local_kind = (widget, selection), kind
         self.process_actions[kind].setChecked(True)
+        self._mouse_onto_image(widget, widget.plot)  # (user's wish: ready to draw, as Zoom and Profile)
         if kind == REMOVE_SPOTS:
             self.statusBar().showMessage("Remove Spots: drag a rectangle around each spot with the left mouse button "
                                          "(the ellipse inside it is filled in), then right-click to apply (Backspace "
@@ -3209,7 +3331,7 @@ class MainWindow(QtWidgets.QMainWindow):
                                          parent=self, default=default, units=axis_units(plot),
                                          graph_size=graph_size_cm(plot), titles=axis_titles(plot),
                                          curve_units=curve_units(plot), shown_units=axis_shown_units(plot),
-                                         box_size=box_size_cm(plot))
+                                         box_size=box_size_cm(plot), palette=graph_colours.of(plot))
         dialog.show_axis(side)
         if legend_curve is not None:
             dialog.show_legend(legend_curve)
@@ -3946,7 +4068,8 @@ class MainWindow(QtWidgets.QMainWindow):
                  "gaussian_smooth": gaussian_smooth_icon(), "derivative": image_derivative_icon(),
                  "derivative_advanced": image_derivative_advanced_icon(),
                  "matrix_convolution": matrix_convolution_icon(), "equalize": equalize_icon(),
-                 "zoom": image_zoom_icon(), "multiple_zoom": multiple_zoom_icon(),
+                 "zoom": image_zoom_icon(), "multiple_zoom": multiple_zoom_icon(), "centred_zoom": centred_zoom_icon(),
+                 "polygon_zoom": polygon_zoom_icon(),
                  "image_redimension": image_redimension_icon(),
                  "mirror_horizontal": mirror_icon("horizontal"), "mirror_vertical": mirror_icon("vertical"),
                  "rotate_90": rotate_icon("90"), "rotate_-90": rotate_icon("-90"), "rotate_180": rotate_icon("180"),
@@ -3977,6 +4100,8 @@ class MainWindow(QtWidgets.QMainWindow):
         self.derivative_button = self._dropdown_button([p["derivative"], p["derivative_advanced"]])
         self.remove_lines_button = self._dropdown_button(self.remove_lines_menu.actions())
         self.zoom_button = self._dropdown_button([p["zoom"], p["multiple_zoom"]])
+        # Centred zoom and Polygon zoom (user's wish): a button of their own, right of Zoom, Centred zoom on it
+        self.centred_zoom_button = self._dropdown_button([p["centred_zoom"], p["polygon_zoom"]])
         self.mirror_button = self._dropdown_button(self.mirror_menu.actions())
         self.rotate_button = self._dropdown_button(self.rotate_menu.actions())
         self.distortion_button = self._dropdown_button(self.distortion_menu.actions())  # (Drift compensation on it)
@@ -4020,8 +4145,9 @@ class MainWindow(QtWidgets.QMainWindow):
             [p["smooth"], p["gaussian_smooth"], self.derivative_button, p["matrix_convolution"], p["rank_filter"]],
             # (Bias auto offset correction: the curve tool bar's button, for the bias of a line, gate or grid
             # window whose map is active; before Lock-in calibration, as there)
-            [self.zoom_button, self.profile_button, p["image_redimension"], self.mirror_button, self.rotate_button,
-             self.distortion_button, self.act_reverse, self.recalibrate_button, self.act_x_offset, self.act_lockin],
+            [self.zoom_button, self.centred_zoom_button, self.profile_button, p["image_redimension"],
+             self.mirror_button, self.rotate_button, self.distortion_button, self.act_reverse, self.recalibrate_button,
+             self.act_x_offset, self.act_lockin],
             [p["data_readout"], p["measure_data"], p["lattice"], p["extremes"], p["roughness"], p["flooding"],
              p["grains"],
              p["terraces"], p["curvature"], self.correlation_button, self.mask_button, self.remove_lines_button,
@@ -4077,7 +4203,9 @@ class MainWindow(QtWidgets.QMainWindow):
         self.act_full_image_toolbar.setStatusTip("Every image tool shown: when the Image tool bar is wider than the "
                                                  "window, the tools that do not fit go to the rows below it (instead "
                                                  "of behind the » button)")
-        self.act_full_image_toolbar.setChecked(self.settings.value(FULL_IMAGE_TOOLBAR_KEY, False, type=bool))
+        if not self.settings.contains(FULL_IMAGE_TOOLBAR_KEY):  # (the first start: on, user's wish — kept from now on)
+            self.settings.setValue(FULL_IMAGE_TOOLBAR_KEY, True)
+        self.act_full_image_toolbar.setChecked(self.settings.value(FULL_IMAGE_TOOLBAR_KEY, True, type=bool))
         self.act_full_image_toolbar.toggled.connect(self._set_full_image_toolbar)
         self._view_menu.addAction(self.act_full_image_toolbar)
         # View ▸ Customize Tool Bars (user's wish): the tools of the Image and Curve tool bars in your order
@@ -4238,8 +4366,8 @@ class MainWindow(QtWidgets.QMainWindow):
         """View ▸ Theme (user's wish): the colours of the whole program — Auto (as the system, following its changes),
         Light, Dark, Light / Dark Schedule (light and dark by a schedule, asked when ``ask``:
         :class:`.theme.ScheduleDialog`) or Custom design (every part's colour and the workspace's background, asked
-        when ``ask``: :class:`.custom_design.DesignDialog`) — kept for the next start.  The graphs and maps keep their
-        own colours."""
+        when ``ask``: :class:`.custom_design.DesignDialog`) — kept for the next start.  The graphs and maps follow with
+        their own colours (dark with the dark theme: View ▸ Theme ▸ Graph Colours, :mod:`.graph_colours`)."""
         name = theme.LEGACY_THEMES.get(name, name)
         name = name if name in theme.THEMES else theme.DEFAULT_THEME
         if name == "scheduled" and ask:
@@ -4276,6 +4404,28 @@ class MainWindow(QtWidgets.QMainWindow):
             if background.path and background.image.isNull():
                 text += f" — the workspace's picture cannot be read: {background.path}"
         self.statusBar().showMessage(f"Theme: {text}", 8000)
+
+    def graph_colours_dialog(self) -> bool:
+        """View ▸ Theme ▸ Graph Colours (user's wish, :mod:`.graph_colours`): the program's colours of graphs and maps
+        for the light and for the dark theme, whether they turn dark with the dark theme and whether their copies keep
+        the light colours — the open graphs and maps follow each change, Cancel puts them back, OK keeps them for the
+        next start.  True if accepted."""
+        before = graph_colours.settings()
+        dialog = graph_colours.GraphColoursDialog(before, self)
+        dialog.changed.connect(graph_colours.set_settings)
+        try:
+            accepted = dialog.exec() == QtWidgets.QDialog.DialogCode.Accepted
+            chosen = dialog.chosen()
+        finally:
+            dialog.deleteLater()
+        if accepted:
+            graph_colours.set_settings(chosen, self.settings)
+            now = "dark" if graph_colours.current().is_dark() else "light"
+            self.statusBar().showMessage(f"Graph colours: the {now} ones now"
+                                         + ("; copies in the light ones" if chosen.light_copies else ""), 6000)
+        else:
+            graph_colours.set_settings(before)
+        return accepted
 
     def preview_design(self, design: custom_design.Design) -> None:
         """Custom design ▸ Apply: ``design`` shown in the whole program (kept only with OK)."""
@@ -4569,21 +4719,53 @@ class MainWindow(QtWidgets.QMainWindow):
             action.setChecked(window is self.mdi.activeSubWindow())
             action.triggered.connect(lambda _=False, w=window: self.mdi.setActiveSubWindow(w))
 
-    @staticmethod
-    def tile_counts(count: int) -> list[int]:
-        """How many windows each strip of a tiling holds (Window ▸ Tile...):
-        2 or 3 windows side by side (or one above the other), 4 in a 2 × 2 grid, 6 in 3 strips
-        of 2, and with an uneven number the last strips take one window more (5 → 1, 2, 2)."""
-        if count <= 0:
-            return []
-        strips = math.ceil(count / math.isqrt(count))
-        base, extra = divmod(count, strips)
-        return [base + (k >= strips - extra) for k in range(strips)]
+    # (how many windows each strip of a tiling holds — also the first grid of View ▸ Grid Workspace)
+    tile_counts = staticmethod(grid_workspace.tile_counts)
+
+    def cascade_windows(self) -> None:
+        """Window ▸ Cascade: the windows overlapping, every title bar visible (Qt's cascade); the grid workspace
+        turned off first (its panels would hold the windows)."""
+        self._grid_off_for("Cascade")
+        self.mdi.cascadeSubWindows()
+
+    def _grid_off_for(self, tool: str) -> None:
+        if self.grid_workspace.active:
+            self.grid_workspace.turn_off(restore=False)
+            self.statusBar().showMessage(f"{tool}: View ▸ Grid Workspace turned off", 6000)
+
+    def set_grid_workspace(self, on: bool) -> None:
+        """View ▸ Grid Workspace ▸ On / Off (user's wish): the windows fixed in a grid of panels, or free again, back
+        where they were (:mod:`.grid_workspace`)."""
+        if on:
+            self.grid_workspace.turn_on()
+        else:
+            self.grid_workspace.turn_off()
+
+    def set_grid_plots_only(self, on: bool) -> None:
+        """View ▸ Grid Workspace ▸ Show only the data plots (user's wish): each window of the grid its data plot alone
+        (:meth:`.GridWorkspace.set_plots_only`) — the grid turned on when it is ticked with the grid off."""
+        self.grid_workspace.set_plots_only(on)
+        if on and not self.grid_workspace.active:
+            self.grid_workspace.turn_on()
+
+    def grid_workspace_editor(self) -> grid_workspace.GridEditDialog:
+        """View ▸ Grid Workspace ▸ Edit... (user's wish): the grid edited on the workspace — its lines dragged, windows
+        moved from panel to panel, panels split, merged or removed, rows and columns, ready-made layouts —, turned on
+        first if it was off."""
+        return self.grid_workspace.edit(self)
+
+    def _grid_workspace_changed(self) -> None:
+        on = self.grid_workspace.active
+        self.act_grid_on.setChecked(on)
+        self.act_grid_off.setChecked(not on)
+        self.act_grid_plots_only.setChecked(self.grid_workspace.plots_only)
 
     def tile_windows(self, vertical: bool) -> None:
         """Window ▸ Tile Vertically (side by side, each the full height) / Tile Horizontally (one
         above the other, each the full width).  Many windows make a grid of columns (vertically)
-        or of rows (horizontally), see :meth:`tile_counts`.  Minimized windows stay minimized."""
+        or of rows (horizontally), see :meth:`tile_counts`.  Minimized windows stay minimized.  The grid workspace is
+        turned off first."""
+        self._grid_off_for("Tile Vertically" if vertical else "Tile Horizontally")
         windows = [w for w in self.mdi.subWindowList(QtWidgets.QMdiArea.WindowOrder.CreationOrder)
                    if w.isVisible() and not w.isMinimized()]
         if not windows:
@@ -5000,7 +5182,7 @@ class MainWindow(QtWidgets.QMainWindow):
 
     def _mouse_onto_image(self, widget, plot: ImagePlot) -> None:
         """A mouse tool begins on an image (Zoom, Multiple zoom, Profile, Multiple profile, Find Maximum and Minimum,
-        Data readout):
+        Data readout, Local plane, Fit 2nd (local), Polynomial fit (local), Remove Spots):
         its window comes forward, active, and the mouse pointer goes onto the middle of the image as shown, ready to
         draw."""
         frame = widget.parentWidget()
@@ -5038,29 +5220,168 @@ class MainWindow(QtWidgets.QMainWindow):
             region = by_plot.get(id(source.map_plot()))
             if region is None:  # (Multiple zoom: an image the area does not reach)
                 continue
-            frame = source.parentWidget()
-            if isinstance(source, LineWindow):  # its spectra and sweep points in the area, as displayed
-                dataset, state = source.zoomed(region)
-            elif isinstance(source, GridWindow):  # the spectra of the area as a new grid, shown as this one
-                dataset, state = source.zoom_dataset(region), copy.deepcopy(source.view_state())
-                for key in ("map", "expanded"):
-                    state.pop(key, None)
-            else:
-                dataset = source.zoom_dataset(region)
-                state = {"channel": source.combo_channel.currentIndex(), "colormap": source.colormap_name,
-                         "palette": colormaps.colormap_state(source.colormap_name), "processing": [],
-                         "reverse": source.reversed_colours}
-            geometry = None
-            if isinstance(frame, QtWidgets.QMdiSubWindow) and not (frame.isMaximized() or frame.isMinimized()):
-                moved = frame.geometry().translated(28, 28)
-                geometry = (moved.x(), moved.y(), moved.width(), moved.height())
-            windows.append(self.open_window_with_state(dataset, state, geometry=geometry))
+            windows.append(self._zoomed_window(source, region))
         skipped = len(others) + 1 - len(windows)
         message = f"Zoom: {len(windows)} new window{'s' if len(windows) > 1 else ''}"
         if skipped:
             message += f" ({skipped} image{'s' if skipped > 1 else ''} outside the area left out)"
         self.statusBar().showMessage(message, 6000)
         return windows
+
+    def _zoomed_window(self, source, region: list, adjust=None) -> QtWidgets.QMdiSubWindow:
+        """The part ``region`` ([row0, row1, col0, col1]) of the image, grid or line of ``source`` in a new window "…
+        (zoom)" — Zoom, Multiple zoom, Centred zoom, Polygon zoom —, a little lower and to the right of its window;
+        ``adjust(dataset) -> dataset``: what is changed before it opens (Polygon zoom: the pixels outside the shape)."""
+        frame = source.parentWidget()
+        if isinstance(source, LineWindow):  # its spectra and sweep points in the area, as displayed
+            dataset, state = source.zoomed(region)
+        elif isinstance(source, GridWindow):  # the spectra of the area as a new grid, shown as this one
+            dataset, state = source.zoom_dataset(region), copy.deepcopy(source.view_state())
+            for key in ("map", "expanded"):
+                state.pop(key, None)
+        else:
+            dataset = source.zoom_dataset(region)
+            state = {"channel": source.combo_channel.currentIndex(), "colormap": source.colormap_name,
+                     "palette": colormaps.colormap_state(source.colormap_name), "processing": [],
+                     "reverse": source.reversed_colours}
+        if adjust is not None:
+            dataset = adjust(dataset)
+        geometry = None
+        if isinstance(frame, QtWidgets.QMdiSubWindow) and not (frame.isMaximized() or frame.isMinimized()):
+            moved = frame.geometry().translated(28, 28)
+            geometry = (moved.x(), moved.y(), moved.width(), moved.height())
+        return self.open_window_with_state(dataset, state, geometry=geometry)
+
+    def centred_zoom(self) -> CentredZoomDialog | None:
+        """Image tool bar ▸ Zoom ▸ Centred Zoom (user's wish, :mod:`.centred_zoom`): a window to type the size of the
+        area (X and Y) and its centre — the image's at first, or clicked on the image —, symmetric or each side its
+        own; OK or Apply opens it in a new window as Zoom does (:meth:`_zoom_drawn`) — on images and movies, grid, QPI
+        and gate imaging maps, line, gate dependent STS and dispersion maps.  The window stays beside its image (not
+        modal: the centre can be clicked) until closed; the tool again on that image brings it forward."""
+        self._stop_image_zoom()
+        widget = self._image_for_zoom()
+        if widget is None:
+            return None
+        if widget.map_plot().data is None:
+            self.statusBar().showMessage("Centred zoom: the window shows no image", 4000)
+            return None
+        old = self._centred_zoom
+        if old is not None:
+            try:
+                if old.window is widget and old.isVisible():
+                    old.raise_()
+                    old.activateWindow()
+                    return old
+                old.close()
+            except RuntimeError:  # (closed meanwhile)
+                pass
+            self._centred_zoom = None
+        self._stop_local_plane()
+        self._stop_profile()
+        self._stop_extremes()
+        self._stop_grid_selection()
+        dialog = CentredZoomDialog(widget, self, busy=lambda plot: self._mouse_tool_on(plot, centred=False))
+        dialog.setAttribute(QtCore.Qt.WidgetAttribute.WA_DeleteOnClose)
+        dialog.zoom.connect(lambda region, w=widget: self._centred_zoom_taken(w, region))
+        dialog.status.connect(lambda text: self.statusBar().showMessage(text, 15000))
+        dialog.finished.connect(lambda *_args, d=dialog: self._centred_zoom_closed(d))
+        self._centred_zoom = dialog
+        dialog.show()
+        self._place_beside(dialog, widget)
+        self.statusBar().showMessage("Centred zoom: type the size and the centre of the area — or drag the dashed area "
+                                     "on the image, or click its centre there —, then OK or Apply", 10000)
+        return dialog
+
+    def polygon_zoom(self) -> ShapeZoomDialog | None:
+        """Image tool bar ▸ Zoom ▸ Polygon Zoom (user's wish, :mod:`.shape_zoom`): a window to choose a shape — circle,
+        ellipse, rectangle, regular polygon, star — its centre, size, sides and angle (or drag it on the image);
+        OK or Apply opens the part of the image inside it in a new window, the pixels outside without data (or zero,
+        or the mean inside).  On images and movies and on the maps of grids (QPI, gate imaging: the spectra inside);
+        not on line maps nor on maps whose X and Y are not in one unit.  One window at a time, beside its image."""
+        self._stop_image_zoom()
+        widget = self._image_for_zoom()
+        if widget is None:
+            return None
+        if isinstance(widget, LineWindow):
+            self.statusBar().showMessage("Polygon zoom: on images and on the maps of grids — a line spectroscopy's map "
+                                         "(distance × sweep) has Zoom and Centred zoom", 8000)
+            return None
+        plot = widget.map_plot()
+        if plot.data is None:
+            self.statusBar().showMessage("Polygon zoom: the window shows no image", 4000)
+            return None
+        if not same_units(plot):
+            (_, x_unit), (_, y_unit) = plot.labels["x"], plot.labels["y"]
+            self.statusBar().showMessage(f"Polygon zoom: the image's X and Y are not in one unit ({x_unit or 'none'}, "
+                                         f"{y_unit or 'none'}): a shape would not keep its proportions — use Zoom or "
+                                         "Centred zoom", 8000)
+            return None
+        old = self._shape_zoom
+        if old is not None:
+            try:
+                if old.window is widget and old.isVisible():
+                    old.raise_()
+                    old.activateWindow()
+                    return old
+                old.close()
+            except RuntimeError:  # (closed meanwhile)
+                pass
+            self._shape_zoom = None
+        self._stop_local_plane()
+        self._stop_profile()
+        self._stop_extremes()
+        self._stop_grid_selection()
+        dialog = ShapeZoomDialog(widget, self, busy=lambda p: self._mouse_tool_on(p, centred=False),
+                                 spectra=isinstance(widget, GridWindow))
+        dialog.setAttribute(QtCore.Qt.WidgetAttribute.WA_DeleteOnClose)
+        dialog.zoom.connect(lambda region, mask, fill, text, w=widget: self._shape_zoom_taken(w, region, mask, fill,
+                                                                                              text))
+        dialog.status.connect(lambda text: self.statusBar().showMessage(text, 15000))
+        dialog.finished.connect(lambda *_args, d=dialog: self._shape_zoom_closed(d))
+        self._shape_zoom = dialog
+        dialog.show()
+        self._place_beside(dialog, widget)
+        self.statusBar().showMessage("Polygon zoom: choose the shape and its numbers — drag it on the image (its edge: "
+                                     "larger or smaller) —, then OK or Apply", 10000)
+        return dialog
+
+    def _shape_zoom_taken(self, widget, region: list, mask, fill: str, text: str) -> QtWidgets.QMdiSubWindow | None:
+        """Polygon zoom: OK or Apply — the bounding box ``region`` of the shape in a new window, as Zoom opens it, the
+        pixels outside the shape (``mask``: inside) without data, zero or the mean inside (``fill``; a grid: its spectra
+        there without data); the shape written in its processing notes and its name ("… (circle zoom)")."""
+        note = shape_note(text, fill)
+        kind = text.split(",")[0]
+
+        def adjust(dataset):
+            channels = []
+            for channel in dataset.channels:
+                meta = dict(channel.meta)
+                meta["Processing"] = " → ".join(part for part in (meta.get("Processing", ""), note) if part)
+                channels.append(dataclasses.replace(channel, data=fill_outside(channel.data, mask, fill), meta=meta))
+            name = dataset.name[:-len(" (zoom)")] if dataset.name.endswith(" (zoom)") else dataset.name
+            return dataclasses.replace(dataset, name=f"{name} ({kind} zoom)", channels=channels)
+        try:
+            window = self._zoomed_window(widget, region, adjust)
+        except RuntimeError:  # (its image was closed)
+            return None
+        self.statusBar().showMessage(f"Polygon zoom: {note} — a new window", 6000)
+        return window
+
+    def _shape_zoom_closed(self, dialog) -> None:
+        if self._shape_zoom is dialog:
+            self._shape_zoom = None
+
+    def _centred_zoom_taken(self, widget, region: list) -> list:
+        """Centred zoom: OK or Apply — the area opens in a new window, as with Zoom."""
+        try:
+            plot = widget.map_plot()
+        except RuntimeError:  # (its image was closed)
+            return []
+        return self._zoom_drawn(widget, [], [(plot, region)])
+
+    def _centred_zoom_closed(self, dialog) -> None:
+        if self._centred_zoom is dialog:
+            self._centred_zoom = None
 
     # --------------------------------------------------- profile, multiple profile
     def toggle_profile(self) -> None:
@@ -5191,9 +5512,9 @@ class MainWindow(QtWidgets.QMainWindow):
             self._placing_profiles = False
         return window
 
-    def _mouse_tool_on(self, plot) -> bool:
-        """Another mouse tool uses ``plot`` (zoom, local plane, a profile line begun): the profile lines already
-        drawn are then left alone."""
+    def _mouse_tool_on(self, plot, centred: bool = True) -> bool:
+        """Another mouse tool uses ``plot`` (zoom, local plane, a profile line begun; ``centred``: also the centre of
+        Centred zoom clicked on it): the profile lines already drawn are then left alone."""
         if self._image_zoom is not None and (self._image_zoom[0].map_plot() is plot
                                              or any(p is plot for p, _ in self._image_zoom[1].followers)):
             return True
@@ -5202,6 +5523,8 @@ class MainWindow(QtWidgets.QMainWindow):
         if self._extremes is not None and self._extremes[0].map_plot() is plot:
             return True
         if self._grid_selection is not None and self._grid_selection[0].map is plot:
+            return True
+        if centred and self._centred_zoom is not None and self._centred_zoom.picking(plot):  # (its centre clicked)
             return True
         return self._profile is not None and self._profile[1].pending()
 
@@ -6855,12 +7178,15 @@ class MainWindow(QtWidgets.QMainWindow):
         buffer = QtCore.QBuffer()
         buffer.open(QtCore.QIODevice.OpenModeFlag.WriteOnly)
         preview.save(buffer, "JPG", 85)
+        kept = {TEXT_GENERATOR_KEY: self.text_choice.to_dict()}  # (restored with the session)
+        grid = self.grid_workspace.session_state(windows)  # (View ▸ Grid Workspace on: the grid, each window's panel)
+        if grid is not None:
+            kept[grid_workspace.SESSION_KEY] = grid
         QtWidgets.QApplication.setOverrideCursor(QtCore.Qt.CursorShape.WaitCursor)
         try:
             saved = session.save_session(path, session.Session(
                 windows=entries, active=windows.index(active) if active in windows else None,
-                preview_jpeg=bytes(buffer.data()),
-                settings={TEXT_GENERATOR_KEY: self.text_choice.to_dict()}))  # (restored with the session)
+                preview_jpeg=bytes(buffer.data()), settings=kept))
         except Exception as exc:  # shown to the user instead of only printed to the console
             QtWidgets.QMessageBox.warning(self, "Save session", f"Could not save the session:\n"
                                                                 f"{type(exc).__name__}: {exc}")
@@ -6934,16 +7260,24 @@ class MainWindow(QtWidgets.QMainWindow):
                 self.close_data_windows()
             if other:
                 self._fit_session(loaded.windows)
-            for entry in loaded.windows:
+            indices = []  # (the session's index of each window opened)
+            for index, entry in enumerate(loaded.windows):
                 try:
                     opened.append(self.open_window_with_state(entry.dataset, entry.state, entry.geometry,
                                                               minimized=entry.minimized, maximized=entry.maximized))
+                    indices.append(index)
                 except Exception as exc:  # e.g. settings of a newer version
                     errors.append(f"{entry.dataset.name}: {type(exc).__name__}: {exc}")
             if loaded.active is not None and 0 <= loaded.active < len(opened):
                 self.mdi.setActiveSubWindow(opened[loaded.active])
             if isinstance(loaded.settings.get(TEXT_GENERATOR_KEY), dict):  # the Text generator's choice saved with it
                 self.set_text_choice(TextChoice.from_dict(loaded.settings[TEXT_GENERATOR_KEY]))
+            grid = loaded.settings.get(grid_workspace.SESSION_KEY)  # (saved with View ▸ Grid Workspace on: back on)
+            panels = grid.get("panels") if isinstance(grid, dict) else None
+            if isinstance(panels, list) and opened:
+                self.grid_workspace.restore_session(
+                    grid, [(window, panels[index] if index < len(panels) else None)
+                           for window, index in zip(opened, indices)])
         finally:
             QtWidgets.QApplication.restoreOverrideCursor()
         self.settings.setValue("session/folder", str(Path(path).parent))
@@ -7328,17 +7662,24 @@ class MainWindow(QtWidgets.QMainWindow):
                 "Curve tool bar": listed(self._curve_tool_groups)}
 
     def show_formats(self) -> QtWidgets.QDialog:
-        """Help ▸ Supported file formats: one line per format (software, format, files) — the window as wide as
-        the lines (not taller), scrolling only on a screen too small for it."""
-        rows, others = [], []
+        """Help ▸ Supported file formats: one row per software (user's wish: e.g. every Nanosurf format in the
+        Nanosurf row), its formats and their files one per line in it — the window as wide as the lines (not taller),
+        scrolling only on a screen too small for it."""
+        vendors: dict[str, list] = {}
+        others: list[str] = []
         for reader in registered_readers():
             if not reader.listed:  # (user's wish: the less common formats only by their extensions, under the table)
                 plain = (p.replace("*.[0-9][0-9][0-9]", ".001…").replace("*", "") for p in reader.patterns)
                 others.extend(p for p in plain if p not in others)
                 continue
-            note = " <i>(experimental)</i>" if reader.experimental and "experimental" not in reader.name else ""
-            rows.append(f"<tr><td nowrap>{reader.vendor}</td><td nowrap>{reader.name}{note}</td>"
-                        f"<td nowrap>{', '.join(reader.patterns)}</td></tr>")
+            vendors.setdefault(reader.vendor, []).append(reader)  # (the software's rows: where it first comes)
+        rows = []
+        for vendor, readers in vendors.items():
+            for k, reader in enumerate(readers):  # (a line per format, the software's cell spanning its lines)
+                note = " <i>(experimental)</i>" if reader.experimental and "experimental" not in reader.name else ""
+                software = f"<td nowrap valign='top' rowspan='{len(readers)}'>{vendor}</td>" if k == 0 else ""
+                rows.append(f"<tr>{software}<td nowrap>{reader.name}{note}</td>"
+                            f"<td nowrap>{', '.join(reader.patterns)}</td></tr>")
         table = QtWidgets.QLabel("<style>td, th { padding-right: 16px; }</style>"
                                  "<table cellspacing='0' cellpadding='3'><tr><th align='left'>Software</th>"
                                  "<th align='left'>Format</th><th align='left'>Files</th></tr>"

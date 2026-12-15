@@ -15,7 +15,7 @@ Quick use without the GUI::
 """
 
 # The version: two numbers, x.y (changed only when the author decides), e.g. "1.0".
-VERSION = "1.0"
+VERSION = "1.1"
 __version__ = VERSION
 APP_NAME = "YiSPM"
 # after the name and version in the main window's title

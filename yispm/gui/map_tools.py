@@ -7,9 +7,9 @@ a line or grid spectroscopy, a gate map, a QPI stack or its dispersion.
   beside it, its X, Y and value (and what the window adds, e.g. a second gate axis); the window's read-out line keeps
   its own text.
 * :class:`MapMeasurement` — **Measure data**: two numbered points to drag on a map, each held on a data point when let
-  go; the read-out line gives their values and the differences ΔX, ΔY, Δvalue — X and Y in one unit (a frame in
-  lengths, q-space): the distance between them and its direction; else the slope ΔY/ΔX (a gate map: ΔBias/ΔGate, a
-  lever arm).
+  go; the read-out line gives first — X and Y in one unit (a frame in lengths, q-space) — the distance between them
+  and its direction, else the slope ΔY/ΔX (a gate map: ΔBias/ΔGate, a lever arm); then the differences ΔX, ΔY,
+  Δvalue; then the values of the two points.
 
 What a data point is comes from its window (:meth:`.data_windows.DataWindow.map_sample`): X, Y at the centre of the
 pixel and the value the map shows there, named after the map's axes — a gate map gives the gate voltage of the
@@ -43,39 +43,39 @@ def sample_lines(sample: dict) -> list[str]:
 
 
 def measure_text(samples: list[dict], slope: tuple[str, str] | None = None) -> str:
-    """Measure data's read-out line for its two points: their values, ΔX, ΔY, Δvalue (and of the extras) — and the
-    distance between them with its direction when X and Y are in one unit, else (or with ``slope``: (over, under),
-    e.g. ("x", "y") for ΔX/ΔY) the slope."""
+    """Measure data's read-out line for its two points, most wanted first: the distance between them and its
+    direction when X and Y are in one unit, else (or with ``slope``: (over, under), e.g. ("x", "y") for ΔX/ΔY) the
+    slope; then ΔX, ΔY, Δvalue (and of the extras); then the values of P1 and P2."""
     p1, p2 = samples
     parts = []
+    differences = {key: p2[key][2] - p1[key][2] for key in ("x", "y", "z")}
+    (x_name, x_unit, _), (y_name, y_unit, _) = p1["x"], p1["y"]
+    same_unit = bool(x_unit) and parse_unit(x_unit) == parse_unit(y_unit)
+    if slope is None and same_unit:
+        distance = math.hypot(differences["x"], differences["y"])
+        parts.append(f"Distance = {format_quantity(distance, x_unit, 4)}")
+        if distance > 0:
+            parts.append(f"Angle = {math.degrees(math.atan2(differences['y'], differences['x'])):.1f}°")
+    else:
+        over, under = slope or ("y", "x")
+        if differences[under]:
+            units = {"x": x_unit, "y": y_unit}
+            ratio_unit = (f" {units[over]}/{units[under]}"
+                          if units[over] and units[under] and units[over] != units[under]
+                          else (f" {units[over]}" if units[over] and not units[under] else ""))
+            names = {"x": x_name, "y": y_name}
+            parts.append(f"Δ{names[over]}/Δ{names[under]} = {differences[over] / differences[under]:.4g}{ratio_unit}")
+    for key in ("x", "y", "z"):
+        name, unit, _value = p1[key]
+        parts.append(f"Δ{name} = {format_quantity(differences[key], unit, 4)}")
+    for first, second in zip(p1.get("extra", []), p2.get("extra", [])):
+        parts.append(f"Δ{first[0]} = {format_quantity(second[2] - first[2], first[1], 4)}")
     for k, sample in enumerate(samples, start=1):
         values = [format_quantity(sample[key][2], sample[key][1], 4) for key in ("x", "y")]
         values += [format_quantity(extra[2], extra[1], 4) for extra in sample.get("extra", [])]
         values.append(format_quantity(sample["z"][2], sample["z"][1], 4))
         parts.append(f"P{k} ({', '.join(values)})")
-    text = f"Measure: {'   '.join(parts)}    "
-    differences = {key: p2[key][2] - p1[key][2] for key in ("x", "y", "z")}
-    for key in ("x", "y", "z"):
-        name, unit, _value = p1[key]
-        text += f"   Δ{name} = {format_quantity(differences[key], unit, 4)}"
-    for first, second in zip(p1.get("extra", []), p2.get("extra", [])):
-        text += f"   Δ{first[0]} = {format_quantity(second[2] - first[2], first[1], 4)}"
-    (x_name, x_unit, _), (y_name, y_unit, _) = p1["x"], p1["y"]
-    same_unit = bool(x_unit) and parse_unit(x_unit) == parse_unit(y_unit)
-    if slope is None and same_unit:
-        distance = math.hypot(differences["x"], differences["y"])
-        text += f"   Distance = {format_quantity(distance, x_unit, 4)}"
-        if distance > 0:
-            text += f"   Angle = {math.degrees(math.atan2(differences['y'], differences['x'])):.1f}°"
-        return text
-    over, under = slope or ("y", "x")
-    if differences[under]:
-        units = {"x": x_unit, "y": y_unit}
-        ratio_unit = (f" {units[over]}/{units[under]}" if units[over] and units[under] and units[over] != units[under]
-                      else (f" {units[over]}" if units[over] and not units[under] else ""))
-        names = {"x": x_name, "y": y_name}
-        text += f"   Δ{names[over]}/Δ{names[under]} = {differences[over] / differences[under]:.4g}{ratio_unit}"
-    return text
+    return "  ".join(parts)
 
 
 class MapReadout(QtCore.QObject):

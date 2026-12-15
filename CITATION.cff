@@ -22,8 +22,8 @@ authors:
     given-names: Haojie
     affiliation: University of Jyväskylä
     orcid: "https://orcid.org/0000-0002-4407-0081"
-version: "1.0"
-date-released: "2026-12-10"
+version: "1.1"
+date-released: "2026-12-15"
 license: GPL-3.0-or-later
 repository-code: "https://github.com/Haojie95SPM/YiSPM"
 doi: "10.5281/zenodo.24692245"

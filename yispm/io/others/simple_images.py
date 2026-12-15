@@ -247,11 +247,10 @@ class DataFileType7Reader(FileReader):
 @register_reader
 class PltReader(FileReader):
     name = "Text image"
-    vendor = "Nanosurf (PLT)"
+    vendor = "Nanosurf"  # (user's wish: in the Nanosurf row of Help ▸ Supported File Formats)
     patterns = ("*.plt",)
     data_kind = "image"
     experimental = True
-    listed = False
 
     @classmethod
     def sniff(cls, path: Path, head: bytes) -> int:
@@ -272,8 +271,9 @@ class PltReader(FileReader):
         height, q_y, _ = t.quantity(fields.get("YRange"))
         _, q_z, z_unit = t.quantity(fields.get("ZRange"))
         z = t.numbers_in("\n".join(body), rows * cols).reshape(rows, cols) * q_z
-        return [t.image(path, self.name, [t.channel(fields.get("Channel", "Data"), z, z_unit)], width * q_x,
-                        height * q_y, xy_unit or "m", metadata=fields)]
+        direction = {"scan forward": "forward", "scan backward": "backward"}.get(fields.get("Frame", "").lower(), "")
+        return [t.image(path, self.name, [t.channel(fields.get("Channel", "Data"), z, z_unit, direction)],
+                        width * q_x, height * q_y, xy_unit or "m", metadata=fields)]
 
 
 @register_reader

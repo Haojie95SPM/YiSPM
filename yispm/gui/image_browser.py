@@ -11,7 +11,8 @@ tree and file list.  Right: preview tiles.
 * Load  -> asks the main window to open the selected files in the workspace.
 * Stop  -> stops reading previews.
 * Find  -> marks on the image previews where the spectroscopy data shown were
-  measured, each on the nearest image that shows it (:meth:`.PreviewPanel.set_find`).
+  measured, each on the nearest image that shows it (:meth:`.PreviewPanel.set_find`); the marks of the files
+  selected in the list in magenta (user's wish).
 * File Mask (user's wish): as soon as its text differs from the mask in use, the field turns yellow — not applied
   yet —; Enter applies it (the files listed filtered by it) and the field turns back.  Until then the list keeps the
   mask in use, whatever else changes (folder, file type).
@@ -377,6 +378,7 @@ class ImageBrowser(QtWidgets.QWidget):
                                  "on the nearest image that shows them (the image their file names, else the one\n"
                                  "measured last before them, else the first after) — a cross, a line, a box; each\n"
                                  "only once, the same place measured again once.  Data that no image shows are left out.\n"
+                                 "The marks of the files selected in the list are magenta.\n"
                                  "Every file shown is read for it, in the background (OneDrive downloads the files\n"
                                  "kept online only).")
         self.chk_find.toggled.connect(lambda on: self.preview.set_find(on))

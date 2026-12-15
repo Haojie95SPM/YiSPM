@@ -41,6 +41,19 @@ filtered (user's wish: not a cross).
   and these areas), the one under the transform its transform.  A right-click (user's wish) removes the areas — the
   one being dragged too — and the drawing starts again (Filter stays on; the filtered image: the filters applied
   before alone); *Filter* again keeps the filter (a pass or cut filter applied, as Pass / Cut).
+* *Snap lattice* (user's wish: the FFT and Process ▸ Lattice together): the areas are drawn around Bragg peaks as
+  for a filter, the peak in each one circled on the transforms (and its mirror image) **in a colour of its own**
+  (:data:`PEAK_COLOURS`; a peak and its mirror image in two areas: one colour) with its **period in real space**
+  (λ = 1/|k|); a right-click makes the **lattice of these peaks** (:mod:`yispm.processing.fft_lattice`: the
+  peaks refined to the lattice's mean wave vector, the reciprocal basis fitted to all of them, the real-space vectors;
+  an ideal kind — hexagonal, square, rectangular, centred rectangular — when it fits the measured lattice over the
+  whole image, else oblique as measured; a site on the bright places of the lattice nearest the image's centre) and
+  draws it, as Process ▸ Lattice does, over the image as it is (bottom left: the image before the FFT, not filtered),
+  with the **rows of atoms of each peak in its colour** (user's wish: which peak is which rows; its *Bragg rows*,
+  :meth:`bragg_peaks`); the *Create Window* under it opens that image with the lattice kept in its window
+  (:meth:`lattice_window`: its units and frame, its Bragg rows), where Process ▸ Lattice moves it onto the atoms with
+  its constants and rotation kept.  *Undo Last Filter* removes the lattice first; a filter applied after it removes
+  it; *Follow*: made again from its areas on the new image.
 
 *Window on the image* (user's wish): a window centred on a point of the image — Disc, or a weight falling from 1 at the
 point to 0 at its *Radius* (Hann, Blackman…) — multiplies the image before the transform: the Fourier transform of a
@@ -85,10 +98,13 @@ from PySide6 import QtCore, QtGui, QtWidgets
 
 from ..core.data import Axis, Channel, GridData, ImageData, SpectrumData, plain_image
 from ..core.units import prefixed_unit
-from ..processing import data_levels, fourier2d
+from ..processing import data_levels, fft_lattice, fourier2d
 from ..processing.fourier2d import (FFT_DISPLAYS, FFT_NORMALIZATIONS, FFT_TYPES, FFT_WINDOWS, K_CONVENTIONS,
                                      POINT_WINDOWS)
+from ..processing.lattices import KINDS
 from . import colormaps
+from .data_windows import image_extent
+from .lattice import COLOURS, LatticeSettings, lattice_geometry, paint_lattice
 from .psd_window import PSDWindow
 
 PANEL_SIZE = 210                                   # pixels of each picture at first
@@ -100,13 +116,30 @@ POINT_DELAY_MS = 250                               # the transform again a momen
 POINT_UNITS_TIP = "Only for images whose X and Y are in one unit"
 MARK_COLOUR = QtGui.QColor(255, 255, 255)          # Measure's lines and search window
 CLICK_RADIUS = 2.5                                 # a click without dragging: an area of this many pixels
-FILTER_MODES = {"pass": "Pass", "cut": "Cut", "dynamic_pass": "Dynamic pass", "dynamic_cut": "Dynamic cut"}
+FILTER_MODES = {"pass": "Pass", "cut": "Cut", "dynamic_pass": "Dynamic pass", "dynamic_cut": "Dynamic cut",
+                "snap": "Snap lattice"}
 FILTER_TIPS = {"pass": "Keep only the areas drawn, applied with a right-click",
                "cut": "Remove the areas drawn, applied with a right-click",
                "dynamic_pass": "Keep only the areas drawn — the filtered image (bottom left) follows at once while an "
                                "area is dragged, added or removed; a right-click removes the areas to draw again",
                "dynamic_cut": "Remove the areas drawn — the filtered image (bottom left) follows at once while an "
-                              "area is dragged, added or removed; a right-click removes the areas to draw again"}
+                              "area is dragged, added or removed; a right-click removes the areas to draw again",
+               "snap": "The lattice of the Bragg peaks chosen: drag around two or three peaks of the lattice (of "
+                       "different directions), each marked in a colour of its own with its period in real space; a "
+                       "right-click draws the lattice over the image (bottom left), with the rows of atoms of each "
+                       "peak in its colour — its Create Window opens the image with it, to move in Process ▸ Lattice"}
+SNAP_UNAVAILABLE = "Snap lattice: only on a 2D-FFT of an image whose X and Y are in one unit"
+# Snap lattice: each peak (a wave: a peak and its mirror image) in a colour of its own, its rows of atoms on the lattice
+# in the same (user's wish) — seen on the transform's colours and on an image's (green: the lattice; red: left out)
+PEAK_COLOURS = ((0, 220, 255), (255, 70, 255), (255, 210, 0), (255, 140, 0), (160, 130, 255), (255, 255, 255))
+LEFT_OUT_COLOUR = QtGui.QColor(255, 60, 60)  # a peak not of the lattice
+PEAK_MARK_SIZE = 15        # Snap lattice: the circle around a peak (screen pixels)
+SNAP_WHOLE_SITES = 3000    # Snap lattice: drawn over the whole image when it has at most this many sites there, else …
+SNAP_CELLS = 5             # … this many sites from its centre along each vector
+SNAP_CIRCLES = 0.6         # Snap lattice: its circles' diameter / the nearest-neighbour distance (its rows seen between)
+FILTERED_CREATE_TIP = "Open the filtered image in a new image window"
+LATTICE_CREATE_TIP = ("Open the image with its lattice (Snap lattice) in a new image window — Process ▸ Lattice there "
+                      "moves it onto the atoms, its constants and rotation kept")
 DYNAMIC_DELAY_MS = 25  # Dynamic pass / cut: the filtered image again this long after the last move (a drag stays smooth)
 SETTINGS_KEYS = ("normalization", "filter", "window", "display", "type", "k")
 # The options every time the window opens (the choices of an earlier time are not kept)
@@ -476,6 +509,68 @@ def _outline(region: dict) -> list[tuple[float, float]]:
     return [(u0, v0), (u1, v0), (u1, v1), (u0, v1), (u0, v0)]
 
 
+class _LatticeOverlay(pg.GraphicsObject):
+    """Snap lattice: the lattice drawn over the image of a picture (in its coordinates: from the image's bottom-left
+    corner), as Process ▸ Lattice draws it on an image window (:func:`.lattice.paint_lattice`)."""
+
+    def __init__(self):
+        super().__init__()
+        self.settings: LatticeSettings | None = None
+        self.rect = QtCore.QRectF()
+        self._geometry = None
+        self.setZValue(15)
+        self.hide()
+
+    def set_lattice(self, settings: LatticeSettings | None, rect: QtCore.QRectF) -> None:
+        """``settings`` over the image drawn in ``rect`` (None: none)."""
+        self.prepareGeometryChange()
+        self.settings, self.rect = settings, QtCore.QRectF(rect)
+        self._geometry = None if settings is None else lattice_geometry(
+            settings, (rect.x(), rect.y(), rect.width(), rect.height()))
+        self.setVisible(settings is not None)
+        self.update()
+
+    def boundingRect(self) -> QtCore.QRectF:  # noqa: N802 (Qt name)
+        return QtCore.QRectF(self.rect)
+
+    def paint(self, painter, *_args) -> None:
+        if self.settings is None or self._geometry is None:
+            return
+        transform = painter.transform()  # (the picture's coordinates to pixels)
+        frame = transform.mapRect(self.rect).normalized()
+        painter.save()
+        painter.resetTransform()
+        paint_lattice(painter, self.settings, self._geometry, transform, frame)
+        painter.restore()
+
+
+def lattice_in_frame(settings: LatticeSettings, rect: QtCore.QRectF,
+                     frame: tuple[float, float, float, float]) -> LatticeSettings:
+    """A lattice on an image drawn over ``rect`` (the pictures' coordinates: from the image's bottom-left corner) as
+    on the same image in an image window, its map over ``frame`` = (x0, y0, width, height) (axis units, the first row
+    on top): the same sites on the same pixels.  The same scale along X and Y (lengths, pixels): its constants scaled,
+    its angles kept; else (stretched or mirrored) an oblique lattice of its vectors so mapped.  Its Bragg peaks (their
+    indices on V1, V2: the same rows of atoms) follow."""
+    x0, y0, width, height = frame
+    sx, sy = width / rect.width(), height / rect.height()
+    out = settings.copy()
+    out.x, out.y = x0 + (settings.x - rect.left()) * sx, y0 + (settings.y - rect.top()) * sy
+    if sx > 0 and abs(sx - sy) <= 1e-9 * sx:
+        out.a, out.b = settings.a * sx, settings.b * sx
+        return out.checked()
+    v1, v2 = settings.vectors_xy()
+    if settings.kind == "centred_rectangular":  # (its primitive vectors: the site in the middle of its cell kept)
+        v1, v2 = (v1 - v2) / 2, (v1 + v2) / 2
+        # (a peak h V1* + k V2* on the new ones: h + k even for every peak of the lattice)
+        out.bragg = [((h - k) // 2, (h + k) // 2, colour) for h, k, colour in settings.bragg if (h + k) % 2 == 0]
+    m1, m2 = v1 * (sx, sy), v2 * (sx, sy)
+    out.kind, out.material = "oblique", ""
+    out.a, out.b = float(np.hypot(*m1)), float(np.hypot(*m2))
+    out.rotation = math.degrees(math.atan2(m1[1], m1[0]))
+    out.gamma = math.degrees(math.atan2(m1[0] * m2[1] - m1[1] * m2[0], float(m1 @ m2)))
+    return out.checked()
+
+
 
 class _PictureGrid(QtWidgets.QWidget):
     """The four pictures as square boxes, two by two (user's wish) — a square image or transform fills its box edge to
@@ -605,7 +700,14 @@ class FFTFilterDialog(QtWidgets.QDialog):
         self._display_cache: dict[tuple, tuple] = {}  # (transform's id, display, normalization) -> (transform,
         #                                               values shown, their colour range)
         self._filtered_shown: tuple[np.ndarray, tuple[float, float]] | None = None  # (rows from the bottom, range)
+        self._flipped: tuple[np.ndarray, np.ndarray] | None = None  # (the image, its rows from the bottom): made once
         self._lut_table = colormaps.lookup_table(self.source.colormap, reverse=self.source.reverse)
+        # Snap lattice (user's wish): the lattice of the Bragg peaks chosen, over the image (bottom left)
+        self.lattice: LatticeSettings | None = None               # in the pictures' coordinates (from the bottom left)
+        self.lattice_result: fft_lattice.SnappedLattice | None = None
+        self.lattice_regions: list[dict] = []                     # the areas it was made from (again: a new image)
+        self._lattice_of: fourier2d.Transform | None = None       # the transform it was made on
+        self._peak_items: list = []                               # (box, item): its peaks marked on the transforms
 
         # -- options -----------------------------------------------------------
         self.combo_norm = self._combo({k: (v, "") for k, v in FFT_NORMALIZATIONS.items()},
@@ -614,7 +716,8 @@ class FFTFilterDialog(QtWidgets.QDialog):
                                         "Filter: keep only the areas drawn (Pass) or remove them (Cut), applied with a "
                                         "right-click; Dynamic pass / Dynamic cut: the filtered image (bottom left) "
                                         "follows the areas at once, while they are drawn, and a right-click removes "
-                                        "them to draw again")
+                                        "them to draw again; Snap lattice: the lattice of the Bragg peaks in the areas, "
+                                        "drawn over the image")
         self.combo_window = self._combo(FFT_WINDOWS, "The areas of the filter drawn next: the box dragged "
                                                      "(Rectangle), the ellipse in it, or the box with a weight "
                                                      "falling smoothly to its edges (a soft filter)")
@@ -679,8 +782,10 @@ class FFTFilterDialog(QtWidgets.QDialog):
                                    "centre of a spot and drag outwards: a box around it (Shift: a square) shaped by "
                                    "the Window; click for a small area; right-click (or Filter again) applies them "
                                    "(Pass: keeps them, Cut: removes them); Dynamic pass / cut: right-click removes "
-                                   "them to draw again, Filter again applies them")
+                                   "them to draw again, Filter again applies them; Snap lattice: right-click makes the "
+                                   "lattice of the Bragg peaks in them")
         self.btn_undo = QtWidgets.QPushButton("Undo Last Filter")
+        self.btn_undo.setToolTip("Remove the last filter applied (or the lattice of Snap lattice)")
         self.btn_psd = QtWidgets.QPushButton("Power Spectral Density")
         self.btn_psd.setToolTip("The power spectral density against |k| (2D-FFT: averaged over rings), on "
                                 "logarithmic scales with a linear fit, in its own window")
@@ -719,7 +824,7 @@ class FFTFilterDialog(QtWidgets.QDialog):
         self.btn_create_fft, self.btn_create_filtered, self.btn_create_filtered_fft = (
             QtWidgets.QPushButton("Create Window") for _ in range(3))
         self.btn_create_fft.setToolTip("Open the transform shown as an image window")
-        self.btn_create_filtered.setToolTip("Open the filtered image in a new image window")
+        self.btn_create_filtered.setToolTip(FILTERED_CREATE_TIP)
         self.btn_create_filtered_fft.setToolTip("Open the transform of the filtered image as an image window")
         self.pictures = _PictureGrid([[self.panel_image, self.panel_fft],
                                       [self.panel_filtered, self.panel_filtered_fft]],
@@ -777,6 +882,9 @@ class FFTFilterDialog(QtWidgets.QDialog):
         self.spin_radius.setEnabled(False)
         self.spin_zoom.setValue(1.0)
         self._make_marks()
+        self._lattice_overlay = _LatticeOverlay()  # (Snap lattice: over the image, bottom left)
+        self.panel_filtered.box.addItem(self._lattice_overlay, ignoreBounds=True)
+        self._update_snap_item()
         # the point under the mouse: on the image and the filtered image (and the image window's map)
         self._cursors = {panel: _Cursor(panel.box) for panel in (self.panel_image, self.panel_filtered)}
         for panel in (self.panel_image, self.panel_filtered):
@@ -794,7 +902,7 @@ class FFTFilterDialog(QtWidgets.QDialog):
         window.destroyed.connect(self._source_closed)
         self._connect_plot()
 
-        self.panel_image.show_values(self.source.data[::-1], self._lut(), self.source.levels, self._image_rect(),
+        self.panel_image.show_values(self._image_values(), self._lut(), self.source.levels, self._image_rect(),
                                      self._true_proportions())
         self._transform_changed()
         # opened just large enough: the boxes as high as the controls beside them — no empty band below them
@@ -915,6 +1023,31 @@ class FFTFilterDialog(QtWidgets.QDialog):
         dy, dx = self.source.step
         return QtCore.QRectF(0.0, 0.0, cols * dx, rows * dy)
 
+    def _image_values(self) -> np.ndarray:
+        """The image as the pictures take it (rows from the bottom), made once for each image."""
+        if self._flipped is None or self._flipped[0] is not self.source.data:
+            self._flipped = (self.source.data, self.source.data[::-1])
+        return self._flipped[1]
+
+    def snap_mode(self) -> bool:
+        """Snap lattice chosen in the Filter list: the areas drawn make a lattice, not a filter."""
+        return self.option("filter") == "snap"
+
+    def snap_possible(self) -> bool:
+        """Snap lattice needs a 2D-FFT of an image whose X and Y are in one unit (a lattice of lengths, or pixels)."""
+        return self.option("type") == "2d" and self._same_units()
+
+    def _update_snap_item(self) -> None:
+        """Snap lattice in the Filter list: greyed when it is not possible (chosen then: Pass instead)."""
+        model = self.combo_filter.model()
+        item = model.item(self.combo_filter.findData("snap")) if hasattr(model, "item") else None
+        possible = self.snap_possible()
+        if item is not None:
+            item.setEnabled(possible)
+            item.setToolTip(FILTER_TIPS["snap"] if possible else SNAP_UNAVAILABLE)
+        if not possible and self.snap_mode():
+            self.set_option("filter", "pass")
+
     def k_factor(self) -> float:
         return K_CONVENTIONS[self.option("k")][1]
 
@@ -977,10 +1110,12 @@ class FFTFilterDialog(QtWidgets.QDialog):
         QtWidgets.QApplication.setOverrideCursor(QtCore.Qt.CursorShape.WaitCursor)
         try:
             self._compute_transform()
-            if self.filters or self.regions or self.measured:
-                self._tell("New FFT type: the areas, filters and measurement were removed")
+            if self.filters or self.regions or self.measured or self.lattice is not None:
+                self._tell("New FFT type: the areas, filters, lattice and measurement were removed")
             self.filters, self.regions = [], []
+            self._drop_lattice()
             self._clear_measurement()
+            self._update_snap_item()
             self._update_filtered()
         finally:
             QtWidgets.QApplication.restoreOverrideCursor()
@@ -999,6 +1134,7 @@ class FFTFilterDialog(QtWidgets.QDialog):
             self.update_dynamic()
         else:
             self.dynamic_image = self._dynamic_shown = None
+        self._update_lattice()
         self._show_transforms()
 
     def mode(self) -> str | None:
@@ -1036,11 +1172,15 @@ class FFTFilterDialog(QtWidgets.QDialog):
         self._show_measure_marks(self._measure_cursor if self.measured and self.mode() == "measure" else None,
                                  self._measure_box)
         self._show_filter_marker(None)
+        self._show_peak_marks()
 
     def _show_filtered_picture(self, lut: np.ndarray | None = None) -> None:
-        """The bottom-left picture: the image filtered by the areas being drawn (Dynamic pass / cut), else by the
-        filters applied, else none."""
+        """The bottom-left picture: the image filtered by the areas being drawn (Dynamic pass / cut), else the image
+        as it is under its lattice (Snap lattice), else the image filtered by the filters applied, else none."""
+        lattice = self.lattice_shown()
         shown = self._dynamic_shown if self.dynamic_active() else None
+        if lattice:  # (the image before the FFT, user's wish: the lattice of its peaks over it)
+            shown = (self._image_values(), self.source.levels)
         shown = shown if shown is not None else self._filtered_shown
         if shown is None:
             self.panel_filtered.clear_picture()
@@ -1051,12 +1191,16 @@ class FFTFilterDialog(QtWidgets.QDialog):
                                             self._true_proportions())
             if not had_picture:
                 self._apply_zoom()
+        self._lattice_overlay.set_lattice(self.lattice if lattice and self.panel_filtered.has_picture() else None,
+                                          self._image_rect())
         self._update_buttons()
 
     def _update_buttons(self) -> None:
         filtered = self.filtered_image is not None or (self.dynamic_active() and self.dynamic_image is not None)
-        self.btn_undo.setEnabled(bool(self.filters))
-        self.btn_create_filtered.setEnabled(filtered)
+        lattice = self.lattice_shown()
+        self.btn_undo.setEnabled(bool(self.filters) or self.lattice is not None)
+        self.btn_create_filtered.setEnabled(filtered or lattice)
+        self.btn_create_filtered.setToolTip(LATTICE_CREATE_TIP if lattice else FILTERED_CREATE_TIP)
         self.btn_create_filtered_fft.setEnabled(filtered)
 
     # ----------------------------------------------------- Dynamic pass / cut (user's wish)
@@ -1114,6 +1258,7 @@ class FFTFilterDialog(QtWidgets.QDialog):
             self._dynamic_preview = None
             self.dynamic_image = self._dynamic_shown = None
             self._show_filtered_picture()
+        self._show_peak_marks()  # (Snap lattice: the peaks of its areas marked; other filters: not)
 
     # ------------------------------------------------ Follow the image window (user's wish)
     def following(self) -> bool:
@@ -1157,9 +1302,11 @@ class FFTFilterDialog(QtWidgets.QDialog):
         self.setWindowTitle(f"2D FFT filter — {source.name}")
         self._lut_table = colormaps.lookup_table(source.colormap, reverse=source.reverse)
         if source.units != old.units:  # (k no longer the same frequencies)
-            if self.filters or self.regions or self.measured:
-                self._tell("2D FFT: the image is in other units — the areas, filters and measurement were removed")
+            if self.filters or self.regions or self.measured or self.lattice is not None:
+                self._tell("2D FFT: the image is in other units — the areas, filters, lattice and measurement were "
+                           "removed")
             self.filters, self.regions = [], []
+            self._drop_lattice()
             self._clear_measurement()
         rows, cols = source.data.shape
         dy, dx = source.step
@@ -1170,6 +1317,7 @@ class FFTFilterDialog(QtWidgets.QDialog):
         same = self._same_units()
         self.combo_point.setEnabled(same)
         self.combo_point.setToolTip(self._point_tip if same else POINT_UNITS_TIP)
+        self._update_snap_item()
         rect = self._image_rect()
         x, y = self.point_centre
         self.point_centre = (min(max(x, rect.left()), rect.right()), min(max(y, rect.top()), rect.bottom()))
@@ -1177,8 +1325,9 @@ class FFTFilterDialog(QtWidgets.QDialog):
         QtWidgets.QApplication.setOverrideCursor(QtCore.Qt.CursorShape.WaitCursor)
         try:
             self._compute_transform()
-            self.panel_image.show_values(source.data[::-1], self._lut(), source.levels, rect, self._true_proportions())
-            self._update_filtered()
+            self.panel_image.show_values(self._image_values(), self._lut(), source.levels, rect,
+                                         self._true_proportions())
+            self._update_filtered()  # (the filters applied again, the lattice made again from its areas)
         finally:
             QtWidgets.QApplication.restoreOverrideCursor()
         self._show_point_marks()
@@ -1397,6 +1546,10 @@ class FFTFilterDialog(QtWidgets.QDialog):
                            "drag from the centre of a spot — the filtered image (bottom left) follows the area as it "
                            "is drawn; Backspace removes the last area, right-click all of them (draw again); Filter "
                            "again keeps the filter")
+            elif self.snap_mode():
+                self._tell("2D FFT Snap lattice: drag around a Bragg peak (two or three peaks of the lattice, of "
+                           "different directions), click for a small area — each peak is marked with its period; "
+                           "right-click makes the lattice")
             else:
                 self._tell(f"2D FFT Filter ({FILTER_MODES[self.option('filter')]}, "
                            f"{FFT_WINDOWS[self.option('window')][0]}): drag from the centre of a spot, click for a "
@@ -1508,11 +1661,15 @@ class FFTFilterDialog(QtWidgets.QDialog):
         """One more area for the next Filter (the transform's coordinates, see :func:`fourier2d.region_weights`)."""
         self.regions.append(region)
         self._draw_overlays()
+        self._show_peak_marks()
         if self.dynamic_active():
             self._schedule_dynamic()
             self._tell(f"2D FFT: {len(self.regions)} area(s) drawn ({FILTER_MODES[self.option('filter')]}): the "
                        "filtered image follows them; Backspace removes the last one, right-click all of them (draw "
                        "again), Filter again keeps the filter")
+        elif self.snap_mode():
+            self._tell(f"2D FFT Snap lattice: {len(self.regions)} peak(s) chosen — right-click makes their lattice; "
+                       "Backspace removes the last one")
         else:
             self._tell(f"2D FFT: {len(self.regions)} area(s) drawn: right-click applies them "
                        f"({FILTER_MODES[self.option('filter')]}); Backspace removes the last one")
@@ -1521,6 +1678,7 @@ class FFTFilterDialog(QtWidgets.QDialog):
         if self.regions:
             self.regions.pop()
             self._draw_overlays()
+            self._show_peak_marks()
             self._schedule_dynamic()
 
     def restart_areas(self) -> None:
@@ -1531,39 +1689,51 @@ class FFTFilterDialog(QtWidgets.QDialog):
         self._drawing = None
         self._dynamic_preview = None
         self._draw_overlays()
+        self._show_peak_marks()
         self.update_dynamic()
         self._tell(f"2D FFT {FILTER_MODES[self.option('filter')]}: the areas removed — drag from the centre of a spot "
                    "to draw again; Filter again keeps the filter")
 
     def apply_filter(self) -> bool:
         """Filter: the areas drawn are kept (Pass) or removed (Cut), with their mirror images and the weight of
-        their Window; the filtered image appears bottom left, the transform of it bottom right, Filter goes off."""
+        their Window; the filtered image appears bottom left, the transform of it bottom right, Filter goes off (a
+        lattice of Snap lattice goes: the filtered image is shown).  Snap lattice: :meth:`snap_lattice`."""
         if not self.regions:
-            self._tell("2D FFT: first choose the frequencies — Filter, then drag over a spot of the transform")
+            self._tell("2D FFT Snap lattice: first choose the Bragg peaks — Filter, then drag around two or three "
+                       "spots of the lattice" if self.snap_mode() else
+                       "2D FFT: first choose the frequencies — Filter, then drag over a spot of the transform")
             return False
+        if self.snap_mode():
+            return self.snap_lattice()
         self.filters.append((self.filter_mode(), [dict(r) for r in self.regions]))  # (Dynamic pass: a pass filter)
         self.regions = []
         self._drawing = None
         self._dynamic_preview = None
         self._set_checked(self.btn_filter, False)
+        dropped = self._drop_lattice()
         QtWidgets.QApplication.setOverrideCursor(QtCore.Qt.CursorShape.WaitCursor)
         try:
             self._update_filtered()
         finally:
             QtWidgets.QApplication.restoreOverrideCursor()
-        self._tell(fourier2d.filter_text(self.filters))
+        self._tell(fourier2d.filter_text(self.filters) + (" — the lattice (Snap lattice) removed" if dropped else ""))
         return True
 
     def undo_filter(self) -> None:
-        """Undo Last Filter: the one before it is shown again; after the last one the bottom pictures go."""
-        if self.filters:
+        """Undo Last Filter: the lattice of Snap lattice goes first (the filtered image, if any, shown again), else
+        the last filter — the one before it is shown again; after the last one the bottom pictures go."""
+        if self._drop_lattice():
+            self._show_transforms()
+            self._tell("2D FFT: the lattice (Snap lattice) removed")
+        elif self.filters:
             self.filters.pop()
             self._update_filtered()
             self._tell(fourier2d.filter_text(self.filters) or "2D FFT: no filter")
 
     def reset(self) -> None:
-        """Reset: no area, no filter, no measurement, Measure and Filter off."""
+        """Reset: no area, no filter, no lattice, no measurement, Measure and Filter off."""
         self.regions, self.filters = [], []
+        self._drop_lattice()
         self._drawing = None
         self._dynamic_preview = None
         for button in (self.btn_measure, self.btn_filter):
@@ -1572,6 +1742,219 @@ class FFTFilterDialog(QtWidgets.QDialog):
         self._clear_measurement()
         self._update_filtered()
         self._tell("2D FFT reset: no filter")
+
+    # ------------------------------------------------------------------- Snap lattice (user's wish)
+    def lattice_shown(self) -> bool:
+        """A lattice of Snap lattice is shown over the image, bottom left (not while Dynamic pass / cut draws)."""
+        return self.lattice is not None and not self.dynamic_active()
+
+    def snap_lattice(self) -> bool:
+        """Snap lattice: the lattice of the Bragg peaks in the areas drawn (:func:`.fft_lattice.snap_lattice`) drawn
+        over the image bottom left, its peaks marked with their periods; Filter goes off.  Not possible (the peaks
+        along one direction, none in the areas...): said so, and the areas stay to add to (Filter stays on)."""
+        regions = [dict(r) for r in self.regions]
+        QtWidgets.QApplication.setOverrideCursor(QtCore.Qt.CursorShape.WaitCursor)
+        try:
+            result = self._snap(regions)
+        except ValueError as exc:
+            self._set_checked(self.btn_filter, True)  # (the areas kept: a peak more, or one less)
+            self._show_transforms()
+            self._tell(f"2D FFT Snap lattice: {exc}")
+            return False
+        finally:
+            QtWidgets.QApplication.restoreOverrideCursor()
+        self._set_lattice(result, regions)
+        self.regions = []
+        self._drawing = None
+        self._set_checked(self.btn_filter, False)
+        self._show_transforms()
+        self._tell(f"2D FFT Snap lattice: {self.lattice_text()} — Create Window (bottom left) opens the image with "
+                   "it; Process ▸ Lattice there moves it")
+        return True
+
+    def _snap(self, regions: list[dict]) -> fft_lattice.SnappedLattice:
+        """The lattice of the peaks in ``regions``: on the transform shown (windowed: the window's centre the place its
+        centre is looked for near, the peaks as found), else the peaks refined on the whole image, its centre near the
+        image's centre.  ValueError: none."""
+        if not self.snap_possible():
+            raise ValueError(SNAP_UNAVAILABLE.split(": ", 1)[1])
+        rows, cols = self.source.data.shape
+        dy, dx = self.source.step
+        weights = self.point_weights()
+        near = self.point_centre if weights is not None else (cols * dx / 2, rows * dy / 2)
+        return fft_lattice.snap_lattice(self.transform, self.source.data, self.source.step, regions, near,
+                                        weights=weights, refine=weights is None)
+
+    def _set_lattice(self, result: fft_lattice.SnappedLattice, regions: list[dict]) -> None:
+        """The lattice made: drawn over the whole image when it has a few thousand sites there at most, else the sites
+        around its centre; its Bragg peaks kept with it, each with its colour (:meth:`bragg_peaks`: its rows)."""
+        rect = self._image_rect()
+        settings = LatticeSettings(kind=result.kind, a=result.a, b=result.b, gamma=result.gamma,
+                                   rotation=result.rotation, x=result.centre[0], y=result.centre[1], whole=True,
+                                   circle_size=SNAP_CIRCLES, colour=COLOURS[0]).checked()
+        settings.bragg = self.bragg_peaks(result, settings)
+        geometry = lattice_geometry(settings, (rect.x(), rect.y(), rect.width(), rect.height()))
+        if geometry.too_dense or len(geometry.sites) > SNAP_WHOLE_SITES:
+            settings.whole, settings.cells = False, SNAP_CELLS
+        self.lattice, self.lattice_result = settings, result
+        self.lattice_regions = [dict(r) for r in regions]
+        self._lattice_of = self.transform
+
+    def bragg_peaks(self, result: fft_lattice.SnappedLattice,
+                    settings: LatticeSettings) -> list[tuple[int, int, tuple[int, int, int]]]:
+        """The peaks of the lattice (not those left out), each wave once with its colour (as marked on the transforms),
+        as :attr:`.lattice.LatticeSettings.bragg` keeps them: (h, k) on the reciprocal vectors of ``settings``' V1, V2
+        — the fitted wave n G₁ + m G₂, so the rows go through the lattice's sites."""
+        v1, v2 = settings.vectors_xy()
+        g1, g2 = result.reciprocal
+        peaks, seen = [], set()
+        for index, colour in zip(result.indices, self.peak_colours(result.peaks)):
+            if index is None or colour is None:
+                continue
+            k = index[0] * np.asarray(g1) + index[1] * np.asarray(g2)
+            h = (int(round(float(k @ v1))), int(round(float(k @ v2))))
+            if h == (0, 0) or h in seen or (-h[0], -h[1]) in seen:
+                continue
+            seen.add(h)
+            peaks.append((h[0], h[1], tuple(colour)))
+        return peaks
+
+    def _drop_lattice(self) -> bool:
+        """No lattice any more (whether there was one)."""
+        had = self.lattice is not None
+        self.lattice = self.lattice_result = self._lattice_of = None
+        self.lattice_regions = []
+        return had
+
+    def _update_lattice(self) -> None:
+        """The lattice made on another transform (a new image followed, the Window on image moved): made again from its
+        areas — the same frequencies —; no lattice there: removed, said so."""
+        if not self.lattice_regions or self._lattice_of is self.transform:
+            return
+        try:
+            result = self._snap(self.lattice_regions)
+        except ValueError as exc:
+            self._drop_lattice()
+            self._tell(f"2D FFT Snap lattice: no lattice in this image ({exc}) — removed")
+            return
+        self._set_lattice(result, self.lattice_regions)
+
+    def period_text(self, peak: tuple[float, float]) -> str:
+        """The period in real space of a peak of the transform (user's wish: its size in real space), e.g.
+        "λ = 7.19 Å"."""
+        k = math.hypot(*self._k_components(peak))
+        return f"λ = {length_text(1.0 / k, self.source.units[0])}" if k > 0 else "λ = ∞"
+
+    def peak_colours(self, peaks: list[tuple[float, float] | None]) -> list[tuple[int, int, int] | None]:
+        """The colour of each peak (None: no peak): one of :data:`PEAK_COLOURS` for each wave, in the order of the
+        areas — a peak and its mirror image (two areas) one colour (:func:`.fft_lattice.same_waves`)."""
+        return [None if wave is None else PEAK_COLOURS[wave % len(PEAK_COLOURS)]
+                for wave in fft_lattice.same_waves(self.transform, peaks)]
+
+    def peak_marks(self) -> list[tuple[tuple[float, float], str, QtGui.QColor]]:
+        """(peak, its text, its colour) of the Bragg peaks marked on the transforms: Snap lattice being drawn, the
+        peak in each area; else those of the lattice made — each wave once (circled with its mirror image), in its
+        colour (the same as its rows of atoms on the lattice), a peak left out (not of the lattice) in red."""
+        if self.transform is None or self.option("type") != "2d":
+            return []
+        if self.snap_mode() and self.mode() == "filter" and self.regions:
+            peaks = [fft_lattice.peak_in_region(self.transform, region) for region in self.regions]
+            indices = [()] * len(peaks)  # (not made yet: none left out)
+        elif self.lattice_result is not None:
+            peaks, indices = self.lattice_result.peaks, self.lattice_result.indices
+        else:
+            return []
+        marks, shown = [], set()
+        for peak, index, wave in zip(peaks, indices, fft_lattice.same_waves(self.transform, peaks)):
+            if wave is None or wave in shown:  # (a second area on a wave — its mirror image —: marked already)
+                continue
+            shown.add(wave)
+            text = self.period_text(peak)
+            marks.append((peak, text, QtGui.QColor(*PEAK_COLOURS[wave % len(PEAK_COLOURS)])) if index is not None
+                         else (peak, f"{text} — left out", LEFT_OUT_COLOUR))
+        return marks
+
+    def _show_peak_marks(self) -> None:
+        """Snap lattice: the Bragg peaks (:meth:`peak_marks`) circled on the transforms shown, with their mirror images,
+        each with its period λ in real space (user's wish)."""
+        for box, item in self._peak_items:
+            try:
+                box.removeItem(item)
+            except (RuntimeError, ValueError):
+                pass
+        self._peak_items = []
+        marks = self.peak_marks()
+        for panel in (self.panel_fft, self.panel_filtered_fft):
+            if not panel.has_picture():
+                continue
+            for peak, text, colour in marks:
+                spots = [self.to_display(peak), self.to_display(self.transform.mirror(peak))]
+                for pen, width in ((QtGui.QColor(0, 0, 0), 3.5), (colour, 1.6)):  # (a dark halo: seen on any colour)
+                    circles = pg.ScatterPlotItem([s[0] for s in spots], [s[1] for s in spots], size=PEAK_MARK_SIZE,
+                                                symbol="o", pen=pg.mkPen(pen, width=width), brush=None, pxMode=True)
+                    circles.setZValue(26)
+                    panel.box.addItem(circles, ignoreBounds=True)
+                    self._peak_items.append((panel.box, circles))
+                label = pg.TextItem(text, color=colour, fill=pg.mkBrush(0, 0, 0, 170), anchor=(-0.12, 1.15))
+                label.setPos(*spots[0])
+                label.setZValue(27)
+                panel.box.addItem(label, ignoreBounds=True)
+                self._peak_items.append((panel.box, label))
+
+    def lattice_text(self) -> str:
+        """The lattice of Snap lattice in words: its kind and constants (as measured too), what it is close to without
+        being it over the image, the peaks it is made of."""
+        settings, result = self.lattice, self.lattice_result
+        if settings is None or result is None:
+            return ""
+        unit = self.source.units[0]
+
+        def length(value: float) -> str:
+            return length_text(value, unit)
+
+        kind = settings.kind
+        if kind in ("hexagonal", "square"):
+            values = f"a = {length(settings.a)}"
+        elif kind == "oblique":
+            values = f"|V1| = {length(settings.a)}, |V2| = {length(settings.b)}, angle {settings.gamma:.2f}°"
+        else:
+            values = f"a = {length(settings.a)}, b = {length(settings.b)}"
+        text = f"{KINDS[kind]}, {values}, rotation {settings.rotation:.2f}°"
+        if kind != "oblique":
+            v1, v2 = result.vectors
+            angle = math.degrees(math.atan2(v1[0] * v2[1] - v1[1] * v2[0], float(v1 @ v2)))
+            text += (f" (as measured: |V1| = {length(float(np.hypot(*v1)))}, |V2| = {length(float(np.hypot(*v2)))}, "
+                     f"angle {angle:.2f}°)")
+        closer = result.more_symmetric()
+        if closer is not None:
+            text += (f"; not {KINDS[closer[0]].split(' (')[0].lower()} over this image (its sites up to "
+                     f"{closer[1]:.2g} nearest-neighbour distances off)")
+        text += f"; from {result.waves} Bragg peak{'s' if result.waves != 1 else ''}"
+        left = sum(1 for p, i in zip(result.peaks, result.indices) if p is not None and i is None)
+        empty = sum(1 for p in result.peaks if p is None)
+        if left:
+            text += f", {left} left out (not of the lattice)"
+        if empty:
+            text += f", {empty} area{'s' if empty != 1 else ''} without a peak"
+        return text
+
+    def lattice_window(self) -> tuple[ImageData, dict]:
+        """Snap lattice's Create Window: the image as it is (the one transformed) with its lattice, as a new image
+        window keeps it — in its map's units and frame, the same sites on the same pixels — to move in Process ▸
+        Lattice there (its constants and rotation kept)."""
+        if not self.lattice_shown():
+            raise ValueError("No lattice yet: choose Snap lattice, draw areas around Bragg peaks, then Filter")
+        base = self.source.dataset
+        x, y = self.lattice.x, self.lattice.y
+        unit = self.source.units[0]
+        info = {**(base.info or {}), "Lattice (2D FFT, Snap lattice)":
+                f"{self.lattice_text()}; a site at ({x:.4g}, {y:.4g}) {unit} from the bottom-left corner"}
+        dataset = dataclasses.replace(base, name=f"{self.source.name} (FFT lattice)", info=info)
+        frame = image_extent(dataset, np.shape(base.channels[0].data))
+        settings = lattice_in_frame(self.lattice, self._image_rect(), frame)
+        state = {**self._state(), "map": {"lattices": {"frame": [float(v) for v in frame],
+                                                       "lattices": [settings.to_dict()]}}}
+        return dataset, state
 
     def _tell(self, text: str) -> None:
         """A message — a hint, the filters applied — in the main window's status bar (this window's own status bar:
@@ -1878,7 +2261,9 @@ class FFTFilterDialog(QtWidgets.QDialog):
         return window
 
     def _create(self, which: str) -> None:
-        if which == "filtered":
+        if which == "filtered" and self.lattice_shown():  # (Snap lattice: the image with its lattice)
+            self.open_dataset.emit(*self.lattice_window())
+        elif which == "filtered":
             self.open_dataset.emit(self.filtered_dataset(), self._state())
         else:
             self.open_dataset.emit(self.transform_dataset(filtered=which == "filtered_fft"), self._state())

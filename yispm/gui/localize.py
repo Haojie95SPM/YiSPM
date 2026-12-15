@@ -7,7 +7,9 @@ windows (topography, current, dI/dV...), from the places their files give (:mod:
 * curves: a cross at each place they were measured (several curves, e.g. the points chosen on a grid or merged
   curves: every place, each with its name)
 * a line spectroscopy: its line as a dashed profile of the image — edited as any profile (drag its ends or the whole
-  line, right click for its menu), with the profile of the image along it in its own window
+  line, right click for its menu), with the profile of the image along it in its own window; the spectrum cut of the
+  line's window (its cursor across the line, Multiple line cuts: each) is an "x" in the colour of its cursor where that
+  spectrum was measured, on the line and on the curve of the profile, following the cursor as it is moved (user's wish)
 * a grid spectroscopy: a dashed box around its area — drag its edge to move it, a corner to resize it (the opposite
   corner stays), the round handle at the middle of its top edge to turn it; inside the box the mouse is left to the
   image
@@ -46,6 +48,7 @@ from ..processing.localize import (INSIDE, OUTSIDE, PARTLY, Acquisition, acquisi
                                    linked_image, on_image)
 from . import portable, representation
 from .image_tools import DASH, GAP, dash_pen
+from .profiles import CUT_SIZE, CUT_SYMBOL
 
 MARK_COLOUR = QtGui.QColor(0, 230, 255)  # cyan: seen on the usual palettes (orange-brown, grey)
 HALO = QtGui.QColor(0, 0, 0)
@@ -71,7 +74,14 @@ def grid_points(grid: GridData) -> np.ndarray:
 
 def line_points(line: GridData) -> list[float]:
     """Where the spectra of a line spectroscopy were measured along it: fractions of its length from its first point
-    (their tip positions projected on it; without them, evenly spaced), those never measured left out."""
+    (:func:`line_fractions`), those never measured left out."""
+    fractions = line_fractions(line)
+    return [float(f) for f in fractions[np.isfinite(fractions)]]
+
+
+def line_fractions(line: GridData) -> np.ndarray:
+    """Where each spectrum of a line spectroscopy was measured along it: fractions of its length from its first point
+    (their tip positions projected on it; without them, evenly spaced) — NaN for those never measured."""
     count = line.shape[1]
     measured = np.isfinite(line.channels[0].data[0]).any(axis=-1) if line.channels else np.ones(count, bool)
     fractions = np.linspace(0.0, 1.0, count) if count > 1 else np.zeros(count)
@@ -84,7 +94,7 @@ def line_points(line: GridData) -> list[float]:
             if step @ step > 0:
                 fractions = np.where(known, (np.nan_to_num(points) - start) @ step / (step @ step), np.nan)
                 measured &= known
-    return [float(f) for f in fractions[measured]]
+    return np.where(measured, fractions, np.nan)
 
 
 def short_name(name: str) -> str:
@@ -453,6 +463,7 @@ class LocalizationManager(QtCore.QObject):
         self.localizations: list[Localization] = []
         self._editors: dict[int, LocalizeEditor] = {}  # id(image window) -> its editor
         self._watched: set[int] = set()                 # windows whose closing is followed
+        self._cut_sources: set[int] = set()             # line windows whose cuts are followed
         self._last: dict[int, Localization] = {}        # id(image window) -> its localization drawn or clicked last
 
     # ------------------------------------------------------------- localize
@@ -505,6 +516,8 @@ class LocalizationManager(QtCore.QObject):
         self.localizations.append(localization)
         self._last[id(image)] = localization
         self._follow(source, image)
+        if acq.kind == "line":
+            self._show_cuts(id(source))
         self.status.emit(f"{name} on {image.dataset.name}: {acq.describe()}"
                          + ("; drag the box's edge, corners or round handle to change it, right click: its menu"
                             if acq.kind == "grid" else ""))
@@ -521,9 +534,33 @@ class LocalizationManager(QtCore.QObject):
             if id(window) not in self._watched:
                 self._watched.add(id(window))
                 window.destroyed.connect(lambda *_args, key=id(window), f=closed: f(key))
+        moved = getattr(source, "cuts_moved", None)  # (a line window: its spectrum cuts on the line)
+        if moved is not None and id(source) not in self._cut_sources:
+            self._cut_sources.add(id(source))
+            moved.connect(lambda *_args, key=id(source): self._show_cuts(key))
+
+    @staticmethod
+    def line_cuts(source) -> list[tuple[float, QtGui.QColor]]:
+        """The spectrum cuts a line spectroscopy's window shows (:meth:`.LineWindow.spectrum_cuts`): where each
+        spectrum was measured along the line (a fraction of its length, :func:`line_fractions`) and the colour of its
+        cursor; none for a spectrum never measured."""
+        cuts = getattr(source, "spectrum_cuts", None)
+        if cuts is None or not isinstance(source.dataset, GridData) or not source.dataset.channels:
+            return []
+        fractions = line_fractions(source.dataset)
+        return [(float(fractions[index]), QtGui.QColor(colour)) for index, colour in cuts()
+                if 0 <= index < len(fractions) and np.isfinite(fractions[index])]
+
+    def _show_cuts(self, key: int) -> None:
+        """The spectrum cuts of the line window ``key`` (id) moved, added, shown or hidden: on its line on each image
+        it is localized on, and on the curve of the profile along it, a cross where each spectrum was measured."""
+        for localization in self.localizations:
+            if id(localization.source) == key and localization.kind == "line" and self._alive(localization):
+                self.profiles.set_cuts(localization.profile, self.line_cuts(localization.source))
 
     def _source_closed(self, key: int) -> None:
         self._watched.discard(key)
+        self._cut_sources.discard(key)
         for localization in [loc for loc in self.localizations if id(loc.source) == key]:
             self.remove(localization)  # (a line's profile stays: it is a profile of the image)
 
@@ -537,11 +574,13 @@ class LocalizationManager(QtCore.QObject):
 
     def remove(self, localization: Localization, profile: bool = False) -> None:
         """Its marks leave the image; ``profile``: a line's profile too (its window closes), else it stays (a
-        profile of the image)."""
+        profile of the image, without the crosses of the line's cuts)."""
         if localization.marks is not None:
             localization.marks.remove()
-        if profile and self._alive(localization) and localization.profile is not None:
-            self.profiles.remove(localization.profile)
+        if localization.profile is not None and self._alive(localization):
+            self.profiles.set_cuts(localization.profile, [])
+            if profile:
+                self.profiles.remove(localization.profile)
         if localization in self.localizations:
             self.localizations.remove(localization)
 
@@ -770,6 +809,9 @@ class LocalizationManager(QtCore.QObject):
                               width, width + 1.8, scale)
                 if profile.show_measured:
                     _paint_dots(painter, [at(p.x(), p.y()) for p in self.profiles.measured_places(profile)], scale)
+                cuts = self.profiles.cut_places(profile)  # (the spectrum cuts of the line's window)
+                _paint_crosses(painter, [at(p.x(), p.y()) for p, _c in cuts], scale, [c for _p, c in cuts],
+                               CUT_SYMBOL, CUT_SIZE)
         painter.restore()
 
 
@@ -782,17 +824,19 @@ def _paint_dashed(painter: QtGui.QPainter, points: list[QtCore.QPointF], colour:
         painter.drawPolyline(QtGui.QPolygonF(points))
 
 
-def _paint_crosses(painter: QtGui.QPainter, points: list[QtCore.QPointF], scale: float) -> None:
-    """Crosses as the screen's (pyqtgraph's "+" symbol, :data:`CROSS_SIZE` pixels)."""
-    pen = QtGui.QPen(HALO, 1.2 * scale)
+def _paint_crosses(painter: QtGui.QPainter, points: list[QtCore.QPointF], scale: float,
+                   colours: list[QtGui.QColor] | None = None, symbol: str = "+", size: float = CROSS_SIZE) -> None:
+    """Crosses as the screen's (pyqtgraph's ``symbol``, ``size`` pixels: default those of a spectrum's place),
+    filled with ``colours`` (one for each; default :data:`MARK_COLOUR`)."""
+    pen = QtGui.QPen(HALO, 1.2 * scale)  # (the dark edge of the "+" and the "x" alike)
     pen.setCosmetic(True)
-    for point in points:
+    for k, point in enumerate(points):
         painter.save()
         painter.translate(point)
-        painter.scale(CROSS_SIZE * scale, CROSS_SIZE * scale)
+        painter.scale(size * scale, size * scale)
         painter.setPen(pen)
-        painter.setBrush(MARK_COLOUR)
-        painter.drawPath(Symbols["+"])
+        painter.setBrush(MARK_COLOUR if colours is None else colours[k])
+        painter.drawPath(Symbols[symbol])
         painter.restore()
 
 

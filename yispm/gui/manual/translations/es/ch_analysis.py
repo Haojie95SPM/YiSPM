@@ -47,7 +47,7 @@ z<sub>1</sub></formula>
 </how>
 """),
     'analysis.lattice': (
-        'b9c9287a81',
+        '048de66e34',
         'Red',
         'Una red artificial sobre la imagen — hexagonal, cuadrada, rectangular, panal de abeja… — arrastrada, redimensionada y girada sobre ella, para comparar sus átomos con una red.',
         """
@@ -74,8 +74,9 @@ Ponga el centro sobre un átomo y las asas roja y azul sobre otros dos: la red s
 imagen.</li>
 <li><b>Dibujar</b>: los sitios desde el centro a lo largo de cada vector o la <i>whole image</i>; círculos
 (su diámetro en % de la distancia a los primeros vecinos: 100 %, tocándose), puntos, líneas (la malla de V1 y V2, los triángulos de una red
-hexagonal; panal de abeja y kagome: los enlaces), la celda unidad, los vectores; el color y el ancho
-de las líneas; <i>Mostrar</i> oculta una red sin eliminarla.</li>
+hexagonal; panal de abeja y kagome: los enlaces), la celda unidad, los vectores, las <i>Bragg rows</i> (una red creada
+con Snap lattice: vea el consejo más abajo); el color y el ancho de las líneas; <i>Mostrar</i> oculta una red sin
+eliminarla.</li>
 <li><b>Varias redes</b> sobre una imagen (<i>Añadir</i>; p. ej. un sustrato y su capa superior, un moiré), cada una con su
 color; <i>Eliminar</i> quita la elegida.</li>
 </ul>
@@ -84,13 +85,21 @@ Al cerrar la ventana, las redes permanecen sobre la imagen, sin sus asas; Red de
 con la ventana (sesiones, copias de la ventana — sobre el mismo marco: no sobre un zoom ni otra calibración de la
 imagen) y se dibujan en sus copias e imágenes guardadas (Edición ▸ Copiar, Copiar metarchivo mejorado, Guardar como), como su barra de escala
 y sus textos; sus asas no.  Corregir la distorsión de la imagen con la red no se hace (todavía).</p>
+<tip>Una red medida sobre la propia imagen: en la ventana [[process.fft|FFT 2D]] elija <i>Snap lattice</i> y dibuje
+alrededor de dos o tres picos de Bragg — la ventana que abre tiene la red de esos picos, con su constante y su rotación
+medidas, lista para moverla aquí sobre los átomos.  Esa red conserva sus picos de Bragg: <b>Bragg rows</b> dibuja las
+filas de átomos de cada uno en el color de su círculo en la FFT (perpendiculares al pico, separadas su periodo λ), y la
+ventana indica cada color con su λ; las filas siguen a la red cuando se mueve, se redimensiona o se gira.</tip>
 <how>
 <p>Con V1 = a (cos θ, sin θ) y V2 = b (cos(θ + γ), sin(θ + γ)) — b = a y γ = 60° (hexagonal, panal de abeja, kagome)
 o 90° (cuadrada), γ = 90° (rectangular, rectangular centrada) —, los sitios son</p>
 <formula>r = C + (i + u) V1 + (j + v) V2</formula>
 <p>para las celdas i, j y los sitios (u, v) de una celda: (0, 0); la rectangular centrada también (½, ½); el panal de abeja (0, 0) y
 (⅓, ⅓); kagome (0, 0), (½, 0) y (0, ½).  La distancia a los primeros vecinos es a (hexagonal, cuadrada), a/√3
-(panal de abeja), a/2 (kagome); la densidad es el número de sitios de una celda entre |V1 × V2|.  <b>Buscar</b>: el punto de datos más alto (más bajo)
+(panal de abeja), a/2 (kagome); la densidad es el número de sitios de una celda entre |V1 × V2|.  <b>Bragg rows</b>:
+un pico guardado como (h, k) es el vector de onda <b>k</b> = h V1* + k V2* (V<sub>i</sub>* · V<sub>j</sub> = 1 si i = j,
+si no 0), y sus filas son las rectas <b>k</b> · (r − C) = n para todo entero n, separadas 1/|<b>k</b>|.
+<b>Buscar</b>: el punto de datos más alto (más bajo)
 dentro de la distancia elegida, y luego una parábola a través de él y de sus dos vecinos a lo largo de las filas y a lo largo de las
 columnas da la posición de la cima con precisión de una fracción de píxel.</p>
 </how>

@@ -24,7 +24,7 @@ from urllib.parse import quote
 from PySide6 import QtCore, QtGui, QtWidgets
 
 from .. import APP_NAME, AUTHOR_EMAIL, REPOSITORY_URL, __version__
-from . import language
+from . import language, portable
 
 TITLE = "Feedback and Bug Reports"
 ISSUES_URL = REPOSITORY_URL.rstrip("/") + "/issues"
@@ -77,7 +77,12 @@ def system_details() -> str:
             versions.append(f"{name} {metadata.version(name)}")
         except metadata.PackageNotFoundError:
             continue
-    build = "the Windows program (.exe)" if getattr(sys, "frozen", False) else "from its source code"
+    if not getattr(sys, "frozen", False):
+        build = "from its source code"
+    elif portable.MAC:
+        build = f"as the macOS application ({APP_NAME}.app)"
+    else:
+        build = "as the Windows program (.exe)"
     return "\n".join([
         f"{APP_NAME} {__version__}, run {build}",
         f"System: {platform.platform()} ({platform.machine() or '?'})",

@@ -15,16 +15,26 @@ portapapeles) y cómo se conserva todo un trabajo (sesiones).  La última págin
 se muestran los datos al abrirse.</p>
 """),
     'files.formats': (
-        '2642d9eb26',
+        'edc5998fc2',
         'Datos compatibles',
         'Los tipos de datos que lee el programa y dónde encontrar la lista de formatos de archivo.',
         """
 <p>El programa lee los archivos de los programas de adquisición y de análisis de muchos microscopios de sonda de barrido; la
-lista completa — el software, el tipo de datos y las extensiones de archivo — está en <m>Ayuda ▸ Formatos de archivo compatibles</m>.  Los formatos marcados como <i>experimental</i> se escribieron a partir de su documentación sin suficientes archivos de ejemplo
-para comprobar todos los casos.  Los formatos menos comunes solo figuran allí por sus extensiones de archivo, bajo la tabla
-(<code>.asd</code>, <code>.bcr</code>, <code>.gsf</code>, <code>.gwy</code>, <code>.nc</code>, <code>.pxp</code>,
-<code>.ps-ppt</code>, <code>.1fl</code> / <code>.tfr</code>…): sus lectores también son experimentales — abra esos archivos como
-cualquier otro y compruebe el resultado (tamaños, unidades) con el software que los escribió.</p>
+lista completa — el software, el tipo de datos y las extensiones de archivo — está en <m>Ayuda ▸ Formatos de archivo compatibles</m>,
+una fila por software con cada uno de sus formatos en una línea.  Los formatos marcados como <i>experimental</i> se escribieron a
+partir de su documentación sin suficientes archivos de ejemplo para comprobar todos los casos.  Los formatos menos comunes solo
+figuran allí por sus extensiones de archivo, bajo la tabla (<code>.asd</code>, <code>.bcr</code>, <code>.gsf</code>,
+<code>.gwy</code>, <code>.nc</code>, <code>.pxp</code>, <code>.1fl</code> / <code>.tfr</code>…): sus lectores también son
+experimentales — abra esos archivos como cualquier otro y compruebe el resultado (tamaños, unidades) con el software que los
+escribió.</p>
+<h3>Mapas de fuerza guardados punto a punto</h3>
+<p>Algunos programas de AFM guardan un mapa de fuerza como un archivo de texto por punto (curvas fuerza–distancia separadas por
+comas, cada una con su número de punto y su X, Y).  Cada uno de esos archivos se abre como una curva de fuerza; para ver el
+<b>mapa</b>, ponga los archivos del mapa en un mismo archivo <code>.zip</code> (cualquier nombre, se admiten carpetas) y abra ese
+archivo: se abre como una ventana de rejilla — las curvas colocadas según sus posiciones (la fila de arriba en la Y más alta),
+sobre un eje Z común, y los puntos nunca medidos quedan vacíos.  La calibración escrita en los archivos (constante elástica,
+sensibilidad de deflexión) pasa a [[advanced.nanomechanics|Análisis nanomecánico]], salvo si es el valor por defecto 1 del
+programa de adquisición (sin calibrar): entonces indique allí la suya.</p>
 <h3>Matrices e imágenes</h3>
 <p>También se leen como datos: las <b>matrices</b> guardadas por programas numéricos — archivos <code>.npy</code> (una matriz), <code>.npz</code> (varias,
 cada una con nombre) y <code>.mat</code> (versiones 5 a 7.2; los archivos de la versión 7.3 se distinguen: guárdelos como versión 7) —
@@ -98,7 +108,7 @@ coincidir con los de ida.</p>
 [[reference.files]].</p>
 """),
     'files.browser': (
-        '171d6a2bb5',
+        '98f44dd586',
         'El Explorador de datos',
         'Carpetas, la lista de archivos, vistas previas (niveladas si se desea), marcas de dónde se midieron los espectros, y carga.',
         """
@@ -147,7 +157,8 @@ mismas opciones marcadas se aplican a las imágenes que usted abre (en el orden 
 <li><b>Tamaño de la vista previa</b>: los cuatro botones de cuadrícula de la barra de herramientas principal, o <m>Ver ▸ Tamaño de la vista previa</m>.</li>
 <li><b>Buscar</b> marca en las vistas previas de imagen <b>dónde se midieron los datos de espectroscopía</b>: una cruz cian para un
 espectro, la línea de una espectroscopía en línea, el recuadro de una rejilla — cada uno dibujado una vez, sobre la imagen que nombra el archivo, o si no sobre
-la imagen medida justo antes.  Para ello se lee en segundo plano cada archivo mostrado.</li>
+la imagen medida justo antes.  Las marcas de los archivos seleccionados en la lista son de color <b>magenta</b>, así
+se ve dónde se midió el espectro elegido.  Para ello se lee en segundo plano cada archivo mostrado.</li>
 </ul>
 <h3>Carga</h3>
 <ul>

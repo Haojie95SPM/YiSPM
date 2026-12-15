@@ -1,17 +1,53 @@
 # Line endings: text files are stored with LF in the repository and checked out with the system's own line endings
-# (CRLF on Windows, LF on macOS and Linux).  Git decides which files are text.
+# (CRLF on Windows, LF on macOS and Linux), whatever each computer's git settings — so that the same file never differs
+# by its line endings between the authors' computers.  Git decides which files are text.
 * text=auto
 
-# Source and documentation: always text
-*.py   text diff=python
-*.md   text
-*.txt  text
-*.cff  text
-*.svg  text
+# Source, documentation and settings: always text
+*.py    text diff=python
+*.md    text
+*.txt   text
+*.cff   text
+*.svg   text
+*.json  text
+*.toml  text
+*.cfg   text
+*.ini   text
+*.yml   text
+*.yaml  text
+*.spec  text diff=python
+*.html  text
+*.css   text
+*.plist text
+
+# Scripts run by a system's own shell: its line endings, on every computer
+*.sh    text eol=lf
+*.command text eol=lf
+*.bat   text eol=crlf
+*.cmd   text eol=crlf
+*.ps1   text eol=crlf
+
+# The changelog: both authors add lines under "Unreleased"; when their additions meet in a merge, both are kept (no
+# conflict to resolve — check the order of the lines after a merge)
+CHANGELOG.md merge=union
 
 # Palettes: kept byte for byte (written with CRLF line endings by the program, as WSxM's own palette files)
 *.lut  -text diff
 
 # Binary files
-*.png  binary
-*.ico  binary
+*.png   binary
+*.ico   binary
+*.icns  binary
+*.jpg   binary
+*.jpeg  binary
+*.gif   binary
+*.bmp   binary
+*.tif   binary
+*.tiff  binary
+*.webp  binary
+*.pdf   binary
+*.npz   binary
+*.npy   binary
+*.h5    binary
+*.zip   binary
+*.dmg   binary

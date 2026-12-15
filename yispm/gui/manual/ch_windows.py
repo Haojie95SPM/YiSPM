@@ -84,8 +84,8 @@ Derivative, Zoom, Redimension, Recalibrate).</li>
 that reaches the end of a row goes on at the start of the next one; the separators still mark the groups), as many
 rows as needed, and back to fewer rows when the window is widened: a tool added in a later version pushes the others
 down instead of hiding them.  The Curve tool bar always
-does so; the Image tool bar with <m>View ▸ Full image toolbar</m> (kept for the next start) — without it, the image
-tools that do not fit hide behind a <b>»</b> button at the end of the one row.</li>
+does so; the Image tool bar with <m>View ▸ Full image toolbar</m> (ticked at first, kept for the next start) — without
+it, the image tools that do not fit hide behind a <b>»</b> button at the end of the one row.</li>
 <li><m>View ▸ Icon Size</m> (Extra small to Extra large; Medium at first) sets the size of the icons of both tool bars;
 the rows are laid out again at once — fewer rows with small icons, more with large ones.</li>
 <li><m>View ▸ Tool Bar Position</m> places <b>every tool bar</b> (the main one, Image and Curve): <i>Top</i> (at first)
@@ -329,5 +329,69 @@ a presentation.</tip>
 """,
              where=("Window ▸ Cascade", "Window ▸ Tile Horizontally", "Window ▸ Tile Vertically",
                     "Window ▸ Close active window", "Window ▸ Close all data windows", "Window ▸ Rename Window"),
-             code=("yispm/gui/main_window.py (tile_windows)",)),
+             code=("yispm/gui/main_window.py (tile_windows)",),
+             see=("windows.grid_workspace",)),
+        page("windows.grid_workspace", "Grid workspace",
+             "The windows fixed side by side in a grid of panels: on, off, and the grid edited on the workspace.",
+             """
+<p><m>View ▸ Grid Workspace</m> divides the workspace into a <b>grid of panels</b> and puts each window — data
+windows and data browsers — in one of them, so that several windows are seen and compared side by side, without
+moving them about or bringing them to the front one after the other.</p>
+<ul>
+<li><m>View ▸ Grid Workspace ▸ On</m>: the windows open are arranged in the panels, one per panel while there are
+panels left — in the grid of the last time; the first time, in a grid made for them (2 side by side, 4 in 2 × 2, 5 in
+columns of 1, 2 and 2…).  From then on they stay <b>fixed</b> in their panels: their edges no longer resize them, and
+the panels follow the size of the workspace.  Kept for the next start.</li>
+<li>Drag a window by its <b>title bar</b> onto another panel to put it there (the panel lights up while the mouse is
+over it): the window that panel showed takes its place.  Dropped anywhere else, the window goes back.</li>
+<li>A window opened later goes to the first empty panel — when none is left, <b>beside</b> the window used last, not
+over it: into the panel of the window used before it, so that the window it was made from (a profile's image, a
+zoom's…) or the file looked at last stays in view.  <b>Several windows in one panel</b> are stacked, with a <b>tab</b> for
+each above them: click a tab to bring its window to the front, its × to close it.</li>
+<li>A window maximized fills the workspace until it is restored; a window minimized leaves its panel to the other
+windows of it.</li>
+<li><m>View ▸ Grid Workspace ▸ Off</m>: the windows are free again, each back where it was before On (a window opened
+since stays where it is).  <m>Window ▸ Cascade</m>, <m>Window ▸ Tile Horizontally</m> and
+<m>Window ▸ Tile Vertically</m> turn the grid off too.</li>
+<li><m>View ▸ Grid Workspace ▸ Show only the data plots</m> (a tick, also in the window of Edit): each window shows its
+data alone, filling its panel — an image window its image (or its 3D view), a window of curves its graph, a grid, line,
+QPI or gate window its map (not its spectrum, its cuts or its 3D view) —, its controls, side panels, processing bar and
+tabs out of sight, so that the panels hold only what is compared.  The windows' settings are not changed: untick it (or
+turn the grid off) to see them whole again.  Ticked while the grid is off, it turns the grid on.  Kept for the next
+start.</li>
+</ul>
+<h3>Editing the grid</h3>
+<p><m>View ▸ Grid Workspace ▸ Edit</m> (which turns the grid on if it was off) draws the panels over the workspace,
+with their numbers and the names of their windows, and opens a small window of tools:</p>
+<ul>
+<li><b>Sizes</b>: drag a line between two panels — the windows follow at once.  <i>Even Sizes</i> makes every column
+the same width and every row the same height again.</li>
+<li><b>Windows</b>: drag a window's name onto another panel to move it there (the window shown there takes its place
+when its own panel would be left empty).</li>
+<li><b>Panels</b>: click a panel to choose it (<k>Ctrl</k>+click: several; a right click: the tools' menu), then
+<i>Split Side by Side</i> or <i>Split Top and Bottom</i> — a new panel beside it, which takes one of its windows when
+it holds several —, <i>Merge Panels</i> — the panels chosen become one, with all their windows — or <i>Remove
+Panel</i> (or press <k>Delete</k>; on a Mac keyboard, the delete key) — the panel beside it along a whole side takes its
+place and its windows.</li>
+<li><b>Layouts</b>: a ready-made layout (two side by side, 2 × 2, 3 × 3, one large panel with two or three small
+ones…), or the number of <i>Rows</i> and <i>Columns</i> — a row or a column added at the end, or the last one removed,
+the other panels kept.</li>
+<li><b>Show only the data plots</b>: the same tick as in the menu (above).</li>
+<li><i>OK</i> keeps the grid (for the next start too); <i>Cancel</i> puts back the grid and the windows as they were
+before Edit.</li>
+</ul>
+<tip>A session saved while the grid is on (<m>File ▸ Session ▸ Save</m>) keeps the grid and the panel of each window:
+loading it brings the workspace back as it was.</tip>
+<how>
+<p>The grid is made of columns and rows, each a fraction of the workspace's width or height.  A panel covers a
+rectangle of whole cells — it may span several rows and columns — and together the panels cover every cell once.
+Dragging a line moves the line of the grid between two columns (or rows): the two beside it change size, the others
+keep theirs.  Splitting a panel one cell wide adds a column (or row) through its middle, which the other panels it
+crosses then span; a line that no longer separates two panels is removed.</p>
+</how>
+""",
+             where=("View ▸ Grid Workspace ▸ On", "View ▸ Grid Workspace ▸ Off",
+                    "View ▸ Grid Workspace ▸ Show only the data plots", "View ▸ Grid Workspace ▸ Edit"),
+             code=("yispm/gui/grid_workspace.py",),
+             see=("windows.arrange",)),
     ])

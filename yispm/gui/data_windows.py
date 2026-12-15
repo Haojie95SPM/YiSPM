@@ -44,7 +44,7 @@ from ..processing import (CONDUCTANCE_QUANTUM, CONVOLUTION, DERIVATIVE_ADVANCED,
                           didv_channel_names, curve_step_text, curve_steps_name, curve_steps_x, data_levels, history_key, image_step_name,
                           image_step_text, is_image_step, nanmean, normalise, normalised_name, process_curves,
                           reference_x, robust_levels, steps_from_options)
-from . import portable, representation, surface3d
+from . import graph_colours, portable, representation, surface3d
 from .scale_bar import ScaleBarItem, ScaleBarSettings, new_scale_bar, paint_scale_bar
 from .clipboard import curve_data, drawn_rect, matrix_text, other_items, picture_parts, view_vector
 from .lattice import LatticeLayers
@@ -471,6 +471,20 @@ def pixel_span(values: np.ndarray) -> tuple[float, float]:
     return values[0] - step / 2, values[-1] - values[0] + step
 
 
+def image_extent(ds: ImageData, shape: tuple[int, int]) -> tuple[float, float, float, float]:
+    """(x0, y0, width, height) an image window's map covers (its axis units) for a channel of ``shape`` of ``ds``:
+    the pixel centres at its axis values, else its frame (from its origin: Recalibrate ▸ Offset), else pixels."""
+    if ds.axes:
+        x_axis, y_axis = ds.axes
+        (x0, width), (y0, height) = pixel_span(x_axis.values), pixel_span(y_axis.values)
+        return x0, y0, width, height
+    ny, nx = shape
+    if ds.x_size > 0 and ds.y_size > 0:
+        x0, y0 = (float(v) for v in ds.origin)
+        return x0, y0, ds.x_size, ds.y_size
+    return 0.0, 0.0, float(nx), float(ny)
+
+
 def name_in_text(name: str) -> str:
     """A quantity's name inside a sentence: "Bias" -> "bias"; a name with capitals after its first letter (e.g.
     "E − E_F") as it is."""
@@ -858,7 +872,7 @@ class ImagePlot(pg.GraphicsLayoutWidget):
 
     def __init__(self, parent=None):
         super().__init__(parent)
-        self.setBackground("w")
+        self.setBackground(QtGui.QColor(*graph_colours.current().background))  # (the program's: light or dark)
         settings = representation.current()
         # X and Y axes always number their two ends (EndValuesAxis; the top and right ones too when numbered).
         self.plot = self.addPlot(axisItems={side: EndValuesAxis(side) for side in ("bottom", "left", "top", "right")})
@@ -912,6 +926,12 @@ class ImagePlot(pg.GraphicsLayoutWidget):
         # Artificial lattices drawn over the map (Process ▸ Lattice, user's wish): kept with the window, drawn on its
         # pictures as the scale bar and the texts are
         self.lattices = LatticeLayers(self)
+        # Drawings over the map kept by its window (Advanced process ▸ Miscellaneous ▸ vdW heterostructures edges: the
+        # outlines of the materials): paint(plot, painter, rect, scale), drawn on its pictures as the lattices are (on
+        # the screen they are items of the view)
+        self.overlay_painters: list = []
+        self._true_colours: np.ndarray | None = None  # a colour picture shown in its own colours (set_true_colours)
+        self._true_item: _InterpolatedImageItem | None = None
         self._arrow_point = None  # the point the arrow keys move (enable_arrow_keys)
         # Called after the Image drawn settings or the titles set the axes (e.g. a gate window's second gate axis on
         # top / right).
@@ -993,6 +1013,7 @@ class ImagePlot(pg.GraphicsLayoutWidget):
         self.image.setRect(QtCore.QRectF(*self._in_view(self._rect)))
         self._show_mask()
         self._show_contours()
+        self._show_true_colours()
 
     # -------------------------------------------------------------- contour lines
     def contour_lines(self) -> list[tuple[float, np.ndarray]]:
@@ -1073,6 +1094,37 @@ class ImagePlot(pg.GraphicsLayoutWidget):
         rgba = np.zeros((*display.shape, 4), dtype=np.ubyte)
         rgba[display] = self.MASK_RGBA
         item.setImage(np.ascontiguousarray(rgba), levels=(0, 255))
+        item.setRect(QtCore.QRectF(*self._in_view(self._rect)))
+        item.show()
+
+    # -------------------------------------------------------------- natural colours
+    def set_true_colours(self, rgb: np.ndarray | None) -> None:
+        """A colour picture shown in its own colours over the map (rows × cols × 3, 0–255, row 0 at the top as
+        :attr:`data`, of the map's shape) — an optical picture: the colour map and the contrast do not change it —;
+        None: the map's colours again.  Its pictures (copies, saved images) show it too."""
+        self._true_colours = None if rgb is None else \
+            np.ascontiguousarray(np.clip(np.nan_to_num(np.asarray(rgb, dtype=float)), 0, 255).astype(np.uint8))
+        self._show_true_colours()
+
+    def true_colours_shown(self) -> bool:
+        """The map shows a colour picture in its own colours (:meth:`set_true_colours`): of the map's shape, on linear
+        axes."""
+        rgb = self._true_colours
+        return rgb is not None and self._data is not None and rgb.shape[:2] == self._data.shape and not any(self._log)
+
+    def _show_true_colours(self) -> None:
+        item = self._true_item
+        if not self.true_colours_shown():
+            if item is not None:
+                item.hide()
+            return
+        if item is None:
+            item = self._true_item = _InterpolatedImageItem(axisOrder="row-major")
+            item.setZValue(1)  # (over the map, under the mask, the contour lines and the marks)
+            self.plot.vb.addItem(item, ignoreBounds=True)
+        rgb = self._true_colours[::-1] if self._flip_rows else self._true_colours  # (pyqtgraph: row 0 at the bottom)
+        item.smooth = self._interpolation != "none"
+        item.setImage(np.ascontiguousarray(rgb), levels=(0, 255), autoLevels=False)
         item.setRect(QtCore.QRectF(*self._in_view(self._rect)))
         item.show()
 
@@ -1299,19 +1351,24 @@ class ImagePlot(pg.GraphicsLayoutWidget):
         (vector copies draw them apart); ``marks``: with the marks of
         :attr:`mark_painters` (Edit ▸ Copy).
         """
-        data = self.data
-        if self._interpolation == "spline":
-            data = cubic_upsample(data, spline_factor(data.shape))
-        if any(self._log):  # (as shown: its pixels spread over log10 of the axes)
-            data = self._on_log_axes(data[::-1])[::-1]
-        rows, cols = data.shape
-        lo, hi = self.colorbar.levels()
-        lut = lookup_table(self._colormap, reverse=self._reverse)
-        with np.errstate(invalid="ignore"):
-            scaled = np.clip((data - lo) / ((hi - lo) or 1.0), 0.0, 1.0)
-        rgba = np.zeros((rows, cols, 4), np.uint8)
-        rgba[..., :3] = lut[(np.nan_to_num(scaled) * (len(lut) - 1)).astype(np.intp)]
-        rgba[..., 3] = np.where(np.isfinite(data), 255, 0)
+        if self.true_colours_shown():  # (a colour picture in its own colours: set_true_colours)
+            rows, cols = self._true_colours.shape[:2]
+            rgba = np.full((rows, cols, 4), 255, np.uint8)
+            rgba[..., :3] = self._true_colours
+        else:
+            data = self.data
+            if self._interpolation == "spline":
+                data = cubic_upsample(data, spline_factor(data.shape))
+            if any(self._log):  # (as shown: its pixels spread over log10 of the axes)
+                data = self._on_log_axes(data[::-1])[::-1]
+            rows, cols = data.shape
+            lo, hi = self.colorbar.levels()
+            lut = lookup_table(self._colormap, reverse=self._reverse)
+            with np.errstate(invalid="ignore"):
+                scaled = np.clip((data - lo) / ((hi - lo) or 1.0), 0.0, 1.0)
+            rgba = np.zeros((rows, cols, 4), np.uint8)
+            rgba[..., :3] = lut[(np.nan_to_num(scaled) * (len(lut) - 1)).astype(np.intp)]
+            rgba[..., 3] = np.where(np.isfinite(data), 255, 0)
         pixels = np.ascontiguousarray(rgba).tobytes()  # kept alive until the QImage is copied
         image = QtGui.QImage(pixels, cols, rows, 4 * cols, QtGui.QImage.Format.Format_RGBA8888).copy()
         x0, y0, w, h = self._rect
@@ -1335,7 +1392,8 @@ class ImagePlot(pg.GraphicsLayoutWidget):
         texts = scale_bar and bool(self._draw_style.texts)
         contours = scale_bar and self._draw_style.contours.show  # (with axes: the lines drawn by the view)
         lattices = scale_bar and self._lattices_shown()  # (Process ▸ Lattice: saved and copied as shown)
-        if bar or texts or contours or lattices or (marks and self.mark_painters):
+        overlays = scale_bar and bool(self.overlay_painters) and not any(self._log)
+        if bar or texts or contours or lattices or overlays or (marks and self.mark_painters):
             image = image.convertToFormat(QtGui.QImage.Format.Format_ARGB32)
             painter = QtGui.QPainter(image)
             painter.setRenderHint(QtGui.QPainter.RenderHint.TextAntialiasing)
@@ -1345,6 +1403,8 @@ class ImagePlot(pg.GraphicsLayoutWidget):
                 self.paint_contours(painter, rect, scale)
             if lattices:
                 self.paint_lattices(painter, rect, scale)
+            if overlays:
+                self.paint_overlays(painter, rect, scale)
             if marks:
                 self.paint_marks(painter, rect, scale)
             if bar:
@@ -1370,6 +1430,13 @@ class ImagePlot(pg.GraphicsLayoutWidget):
         if self._lattices_shown():
             self.lattices.paint(painter, rect, scale)
 
+    def paint_overlays(self, painter: QtGui.QPainter, rect: QtCore.QRectF, scale: float = 1.0) -> None:
+        """The drawings of :attr:`overlay_painters` over the map drawn in ``rect`` (painter units; on linear axes);
+        ``scale``: pixels of the picture per pixel of the screen."""
+        if not any(self._log):
+            for paint in self.overlay_painters:
+                paint(self, painter, rect, scale)
+
     def paint_scale_bar(self, painter: QtGui.QPainter, rect: QtCore.QRectF) -> None:
         """The scale bar, as shown, over the map drawn in ``rect`` (painter units)."""
         if self.scale_bar is not None and not any(self._log):
@@ -1390,6 +1457,7 @@ class ImagePlot(pg.GraphicsLayoutWidget):
         def overlay(painter: QtGui.QPainter, rect: QtCore.QRectF) -> None:
             self.paint_contours(painter, rect)
             self.paint_lattices(painter, rect)  # (vector graphics too)
+            self.paint_overlays(painter, rect)
             if marks:
                 self.paint_marks(painter, rect)
             self.paint_scale_bar(painter, rect)
@@ -1416,10 +1484,15 @@ class ImagePlot(pg.GraphicsLayoutWidget):
         item.setZValue(self.image.zValue())
         self.plot.vb.addItem(item, ignoreBounds=True)
         self.image.setVisible(False)
+        true_item = self._true_item if self._true_item is not None and self._true_item.isVisible() else None
+        if true_item is not None:  # (the picture of map_image has its natural colours)
+            true_item.setVisible(False)
         try:
             yield
         finally:
             self.image.setVisible(True)
+            if true_item is not None:
+                true_item.setVisible(True)
             self.plot.vb.removeItem(item)
 
     def copy_areas(self) -> tuple[QtCore.QRect, QtCore.QRect | None]:
@@ -1619,12 +1692,36 @@ class ImagePlot(pg.GraphicsLayoutWidget):
         """The look of the axes and the texts written on the map (Image drawn settings)."""
         return self._draw_style.copy()
 
+    def apply_graph_colours(self, colours: "graph_colours.GraphColours") -> None:
+        """The program's colours changed (the theme, View ▸ Theme ▸ Graph Colours) or a copy is made in other colours
+        (:func:`.graph_colours.apply`): the colours on Auto of the map's background, axes and colour bar in
+        ``colours`` — those of its own kept, nothing else changed."""
+        self._graph_colours = colours
+        style = self._draw_style
+        background, line_colour, number_colour, title_colour = style.shown_colours(colours)
+        self.setBackground(QtGui.QColor(*background))
+        for side in SIDES:
+            axis = self.plot.getAxis(side)
+            pens = (QtGui.QPen(axis.pen()), QtGui.QPen(axis.tickPen()), QtGui.QPen(axis.textPen()))
+            for pen, colour in zip(pens, (line_colour, line_colour, number_colour)):
+                pen.setColor(QtGui.QColor(*colour))
+            label_style = dict(axis.labelStyle)  # (pyqtgraph writes the pens' colour in it)
+            axis.setPen(pens[0])
+            axis.setTickPen(pens[1])
+            axis.setTextPen(pens[2])
+            label_style["color"] = QtGui.QColor(*title_colour).name()
+            axis.labelStyle = label_style
+            axis._updateLabel()
+            axis.picture = None
+        self.colorbar.set_axes_look(line_colour, number_colour, title_colour, style.unit_style)
+
     def set_draw_style(self, style: ImageDrawStyle) -> None:
         """The look of the map: for each of the four axes whether it is shown, its title and numbers, the numbered
         ticks (how many, or a spacing), whether its ends are numbered, the decimals and angle of the numbers, the small
         ticks and the side of the ticks (outside, inside, both, none); log10 scales (only where possible: an axis whose
         values are all above 0); the widths of the axis lines and ticks, the ticks' length; the colours of the lines,
-        numbers and titles (and of the colour bar); the font of the numbers, titles and texts (and of the colour bar),
+        numbers and titles (and of the colour bar; on Auto: light on a dark background) and of the background around
+        and behind the map (user's wish; as copied); the font of the numbers, titles and texts (and of the colour bar),
         the size of the numbers and of the titles, bold or italic titles, how the unit follows the title; the
         texts written on the map; and the Image size (the window fitted to it)."""
         style = style.copy()
@@ -1635,14 +1732,18 @@ class ImagePlot(pg.GraphicsLayoutWidget):
         item = self.plot
         font = drawn_font(style.font_family, style.font_size)
         title_size = style.title_size if style.title_size > 0 else style.font_size
+        # (Auto: the program's colours the map shows — light or dark with the theme —, or contrasting with a background
+        # of its own)
+        background, line_colour, number_colour, title_colour = style.shown_colours(graph_colours.of(self))
+        self.setBackground(QtGui.QColor(*background))
         for side in SIDES:
             item.showAxis(side, style.shown.get(side, True))
             axis, look = item.getAxis(side), style.axis(side)
             line_pen, text_pen = (QtGui.QPen(pen) for pen in self._axis_pens[side])
-            if style.line_colour is not None:
-                line_pen.setColor(QtGui.QColor(*style.line_colour))
-            if style.number_colour is not None:
-                text_pen.setColor(QtGui.QColor(*style.number_colour))
+            if line_colour is not None:
+                line_pen.setColor(QtGui.QColor(*line_colour))
+            if number_colour is not None:
+                text_pen.setColor(QtGui.QColor(*number_colour))
             line_pen.setWidthF(style.line_width)
             line_pen.setCosmetic(True)
             axis.setPen(line_pen)
@@ -1674,12 +1775,12 @@ class ImagePlot(pg.GraphicsLayoutWidget):
                 label_style["font-weight"] = "bold"
             if style.italic_titles:
                 label_style["font-style"] = "italic"
-            if style.title_colour is not None:
-                label_style["color"] = QtGui.QColor(*style.title_colour).name()
+            if title_colour is not None:
+                label_style["color"] = QtGui.QColor(*title_colour).name()
             axis.labelStyle = label_style
         self._show_titles()
         self.colorbar.set_font_family(style.font_family)
-        self.colorbar.set_axes_look(style.line_colour, style.number_colour, style.title_colour, style.unit_style)
+        self.colorbar.set_axes_look(line_colour, number_colour, title_colour, style.unit_style)
         log = (style.x.log, style.y.log)
         if log != self._log:
             self._log = log
@@ -2378,6 +2479,14 @@ class DataWindow(QtWidgets.QWidget):
         """The window's map (image, grid or line map) — for Edit ▸ Copy Scale Bar."""
         return next((p for p in self._plots if isinstance(p, ImagePlot)), None)
 
+    def main_plot_widget(self) -> QtWidgets.QWidget | None:
+        """The window's data plot — what View ▸ Grid Workspace ▸ Show only the data plots shows alone (user's wish):
+        its map (a grid's, a line's, a QPI stack's — not their spectra, cuts or 3D views), else its first graph."""
+        plot = self.map_plot()
+        if plot is None and self._plots:
+            plot = self._plots[0]
+        return plot
+
     def set_colormap(self, name: str) -> None:
         """The palette of the window's map — chosen with Image tool bar ▸ Palette setting (the windows have
         no colour box of their own); shown again even if unchanged (the palette may have been edited)."""
@@ -2897,6 +3006,10 @@ class ImageWindow(DataWindow):
         """The 3D view, when it is shown."""
         return self.surface_view if self.view_mode == "3d" else None
 
+    def main_plot_widget(self) -> QtWidgets.QWidget | None:
+        """The image as shown — its map, or its 3D view (Show only the data plots: see :class:`DataWindow`)."""
+        return self.view_stack
+
     def set_colours_reversed(self, reverse: bool) -> None:
         super().set_colours_reversed(reverse)
         self._refresh_3d()
@@ -3187,8 +3300,7 @@ class ImageWindow(DataWindow):
             self.set_mask(None)  # (another channel of another size)
         if ds.axes:  # pixel centres at the axis values (e.g. curves to image: Bias, Line)
             x_axis, y_axis = ds.axes
-            (x0, width), (y0, height) = pixel_span(x_axis.values), pixel_span(y_axis.values)
-            self.plot.set_image(self.displayed_data(), (x0, y0, width, height), keep_levels=keep_levels,
+            self.plot.set_image(self.displayed_data(), image_extent(ds, (ny, nx)), keep_levels=keep_levels,
                                 levels=self.colour_levels())
             self.plot.set_axis_ranges((x_axis.values[0], x_axis.values[-1]), (y_axis.values[0], y_axis.values[-1]))
             self.plot.set_labels((x_axis.name, x_axis.unit), (y_axis.name, y_axis.unit), self.displayed_quantity())
@@ -3197,11 +3309,9 @@ class ImageWindow(DataWindow):
             self.displayed_changed.emit()
             return
         has_size = ds.x_size > 0 and ds.y_size > 0
-        width, height = (ds.x_size, ds.y_size) if has_size else (float(nx), float(ny))
         unit = ds.xy_unit if has_size else "px"
-        x0, y0 = (float(v) for v in ds.origin) if has_size else (0.0, 0.0)  # (Recalibrate ▸ Offset)
-        self.plot.set_image(self.displayed_data(), (x0, y0, width, height), keep_levels=keep_levels,
-                            levels=self.colour_levels())
+        self.plot.set_image(self.displayed_data(), image_extent(ds, (ny, nx)),  # (Recalibrate ▸ Offset: its origin)
+                            keep_levels=keep_levels, levels=self.colour_levels())
         self.plot.set_labels(("X", unit), ("Y", unit), self.displayed_quantity())
         self.update_processing_label()
         self._refresh_3d()
@@ -3748,6 +3858,7 @@ class SpectrumWindow(DataWindow):
         average = self.average_curve() if self.show_average else None
         if average is not None:
             item = self.plot.plot(average[0], average[1], pen=self.AVERAGE_PEN, name="Average", connect="finite")
+            graph_colours.ink(item, self.plot)  # (black on the light colours: the lines' colour, light on dark ones)
             item.signal = (names.copy().pop() if len(names) == 1 else "Average", average[2])
         # (removed from the graph with Delete: still hidden, its Show legend button brings it back)
         set_legend_shown(self.legend, len(self.plot.getPlotItem().listDataItems()) <= self.LEGEND_MAX)
@@ -4710,6 +4821,10 @@ class GridWindow(SweepOffset, DataWindow):
     def is_expanded(self) -> bool:
         return self.expanded is not None and self.stack.currentWidget() is self.expanded
 
+    def main_plot_widget(self) -> QtWidgets.QWidget | None:
+        """The map — in the expanded mode, the maps side by side (Show only the data plots: see :class:`DataWindow`)."""
+        return self.stack if self.is_expanded() else self.map
+
     def set_expanded(self, on: bool, state: dict | None = None) -> None:
         """The expanded mode: the maps at several sweep values side by side — their number, each one's
         sweep value, the topography — instead of the map and the spectrum (a grid's spectrum, of the point marked,
@@ -4819,6 +4934,10 @@ def create_data_window(dataset: SPMData, options: dict[str, bool] | None = None)
         from .movie import MovieWindow  # imported here: the movie window builds on this module
         return MovieWindow(dataset, options=options)
     if isinstance(dataset, ImageData):
+        from ..processing.heterostructure import is_heterostructure
+        if is_heterostructure(dataset):  # an optical picture with outlines (vdW heterostructures edges)
+            from .heterostructure_window import HeterostructureWindow  # imported here: it builds on this module
+            return HeterostructureWindow(dataset, options=options)
         return ImageWindow(dataset, options=options)
     if isinstance(dataset, SpectrumData):
         return SpectrumWindow(dataset)

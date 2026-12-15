@@ -67,7 +67,7 @@ de la lista.</p>
 datos en todas las herramientas; los ajustes y los promedios los excluyen.</note>
 """),
     'process.plane': (
-        '4f5edc9a60',
+        'a67ce3ce89',
         'Plano: global, local, de 2.º orden y polinómico',
         'Elimine la inclinación (y la curvatura, o cualquier fondo suave) de una imagen restando el mejor plano, o la superficie de 2.º orden o polinómica del orden que elija, ajustados a toda la imagen o a áreas que usted dibuje.',
         """
@@ -80,8 +80,9 @@ plane)".  En una ventana de rejilla: de cada mapa; en una ventana de línea: de 
 verde discontinuo, que después queda como un rectángulo verde ajustado a los píxeles; <k>Backspace</k> elimina la
 última) y luego haga <b>clic derecho</b>: el mejor plano único que pasa por todas las áreas se resta de toda la imagen,
 en una ventana nueva "… (local plane)".  Úselo en una superficie con escalones: dibuje las áreas en <b>una sola
-terraza</b>, para que los escalones no inclinen el ajuste.  <k>Esc</k>, elegir Plano local otra vez u otra ventana lo
-cancela.</li>
+terraza</b>, para que los escalones no inclinen el ajuste.  Al empezar, su imagen pasa al frente y el puntero del ratón se
+coloca sobre ella, listo para dibujar (como con Zoom y Perfil; también Ajustar 2.º orden (local) y Ajuste polinómico
+(local)).  <k>Esc</k>, elegir Plano local otra vez u otra ventana lo cancela.</li>
 <li><b>Ajustar 2.º orden (global)</b> y <b>Ajustar 2.º orden (local)</b>: lo mismo con una <b>superficie de 2.º
 orden</b>, que también elimina una <b>curvatura</b> —p. ej. la del movimiento pendular del escáner en escaneos
 grandes—.  Las áreas necesitan al menos 6 píxeles con datos.</li>
@@ -566,9 +567,9 @@ bordes), OK; luego Máscara ▸ Plano fuera de la máscara: el sustrato queda pl
 </example>
 """),
     'process.zoom': (
-        '51a2fdee16',
-        'Zoom y Zoom múltiple',
-        'Recortar un área de una imagen en una ventana nueva; la misma área de varias imágenes a la vez.',
+        'e13a213421',
+        'Zoom, Zoom múltiple, Zoom centrado y Zoom poligonal',
+        'Recortar un área de una imagen en una ventana nueva; la misma área de varias imágenes a la vez; un área de un tamaño escrito alrededor de un centro; un área con forma (círculo, elipse, polígono, estrella).',
         """
 <p><m>Procesar ▸ Zoom</m>: una cruz azul sigue al ratón sobre la imagen; <b>arrastre el área</b> con el botón izquierdo (un
 rectángulo discontinuo; <k>Shift</k>: un cuadrado) y suelte — el área se abre en una ventana nueva "… (zoom)": la imagen <b>tal como se
@@ -579,6 +580,31 @@ En una ventana de rejilla, los espectros del área se abren como una rejilla nue
 abiertas); luego arrastre el área sobre la imagen activa — se muestra también sobre las imágenes elegidas, y cada una se abre ampliada en su propia
 ventana.  El área es el mismo lugar en todas las imágenes: las mismas coordenadas (nm) para imágenes con longitudes, y si no, el
 mismo lugar del marco; una imagen a la que no llega el área se omite.</p>
+<p><m>Procesar ▸ Zoom centrado</m> (su propio botón, a la derecha de Zoom): un área del <b>tamaño escrito</b> a lo largo de X y de Y (un
+rectángulo; al principio la mitad de la imagen) alrededor de un <b>centro</b> — al principio el centro de la imagen, escrito, o <i>Clic en la
+imagen</i>: un clic (o un arrastre) sobre la imagen lo pone allí, un clic derecho termina —, o el área discontinua <b>arrastrada sobre
+la imagen</b> mientras la ventana está abierta (sobre ella, el puntero muestra cuatro flechas): su centro y los números de la ventana la
+siguen.  Un <b>lado</b> del área arrastrado (el puntero ↔ o ↕ sobre él; una esquina: sus dos lados) llega tan lejos del
+centro como el ratón, píxel a píxel — ese lado solo (se elige <i>Fijar cada lado</i>), o con <k>Shift</k> los dos lados de su eje,
+simétricos respecto al centro.  <i>Simétrico respecto al centro</i>: la mitad
+del tamaño a cada lado; <i>Fijar cada lado</i>: hasta dónde llega el área desde el centro hacia −X y +X (columna X, filas −
+y +), −Y y +Y.  <i>Mantener cuadrado</i> (bajo los tamaños; desactivado al principio): el tamaño a lo largo de Y sigue al
+tamaño a lo largo de X y viceversa — escrito, o un lado o una esquina del área arrastrados sobre la imagen (la esquina
+opuesta no se mueve) — y el área toma tantos píxeles en cada eje; desactivado, cada uno el suyo.  Solo donde X e Y están
+en una misma unidad (imágenes y películas, mapas de rejilla, QPI y de imagen dependiente de la puerta).  El área se muestra sobre la imagen a medida que se ajusta (la cruz azul en su centro, un rectángulo discontinuo alrededor
+de los píxeles que toma), con su tamaño en nm y en píxeles; un área que sobrepasa la imagen se recorta en sus bordes.
+<b>Aceptar</b> la abre como Zoom y cierra la ventana; <b>Aplicar</b> la abre y mantiene la ventana abierta para otra área.  Funciona en
+las mismas ventanas que Zoom — imágenes y películas, mapas de rejilla, QPI y de imagen dependiente de la puerta, mapas de línea, de STS
+dependiente de la puerta y de dispersión —, en las unidades de sus ejes (p. ej. distancia y bias).</p>
+<p><m>Procesar ▸ Zoom poligonal</m> (en la lista del botón Zoom centrado): la parte de la imagen dentro de una <b>forma</b> — un
+círculo (radio), una elipse (semiejes <i>a</i>, <i>b</i>), un rectángulo (ancho, altura), un polígono regular (3 … 24
+lados: un triángulo, un cuadrado, un hexágono…) o una estrella (3 … 24 puntas, un radio interior) — alrededor de un centro (al
+principio el de la imagen, o escrito), girada un ángulo.  La forma se dibuja sobre la imagen a medida que se ajusta; <b>arrástrela</b>
+por dentro para moverla, arrastre su <b>borde</b> para agrandarla o reducirla alrededor de su centro.  Aceptar o Aplicar abre su
+recuadro en una ventana nueva "… (circle zoom)", con los píxeles fuera de la forma en <i>No data (blank)</i> — o puestos a
+<i>Zero</i>, o a la <i>Mean inside the shape</i> (p. ej. antes de una FFT 2D).  En imágenes y películas (todos los fotogramas) y en
+los mapas de las ventanas de rejilla, QPI e imagen dependiente de la puerta (los espectros dentro de la forma; los demás sin datos);
+no en mapas de línea, ni en mapas cuyos X e Y no están en una misma unidad.</p>
 <how>
 <p><b>Datos usados</b>: la imagen tal como se muestra (todos los canales) y el rectángulo arrastrado, ajustado a los píxeles que cubre:
 columnas <i>i</i><sub>0</sub> … <i>i</i><sub>0</sub> + <i>n</i><sub>x</sub> − 1, líneas <i>j</i><sub>0</sub> …
@@ -589,6 +615,15 @@ columnas <i>i</i><sub>0</sub> … <i>i</i><sub>0</sub> + <i>n</i><sub>x</sub> �
 de modo que las barras de escala, los perfiles y las marcas de localización siguen siendo correctos.  El zoom múltiple lleva el área a otra imagen por las
 mismas coordenadas (imágenes con longitudes en una misma unidad), y si no, por las mismas fracciones del marco:
 <i>x</i>′ = <i>x</i>′<sub>0</sub> + (<i>x</i> − <i>x</i><sub>0</sub>) · <i>W</i>′/<i>W</i> (e igual para <i>y</i>).</p>
+<p><b>Zoom centrado</b>: el área de <i>x</i><sub>c</sub> − <i>a</i><sub>−</sub> a <i>x</i><sub>c</sub> +
+<i>a</i><sub>+</sub> (simétrico: <i>a</i><sub>−</sub> = <i>a</i><sub>+</sub> = la mitad del tamaño) e igual a lo largo de <i>y</i>;
+cada borde va al borde de píxel más cercano, <i>i</i><sub>0</sub> = ⌊(<i>x</i><sub>c</sub> − <i>a</i><sub>−</sub> −
+<i>x</i><sub>0</sub>)/Δ<i>x</i> + ½⌋, de modo que un tamaño de <i>n</i> píxeles toma <i>n</i> píxeles; luego se recorta a la
+imagen.  Con <i>Mantener cuadrado</i>, cada eje toma el número entero de píxeles más cercano al tamaño <i>s</i>, <i>n</i> =
+⌊<i>s</i>/Δ<i>x</i> + ½⌋, alrededor del centro del área — tantos en X como en Y dondequiera que esté el cuadrado.</p>
+<p><b>Zoom poligonal</b>: un píxel pertenece a la forma cuando su centro está dentro de ella (un círculo, una elipse:
+(<i>u</i>/<i>a</i>)² + (<i>v</i>/<i>b</i>)² ≤ 1 en los ejes propios de la forma; un polígono, una estrella: dentro de su contorno);
+la imagen nueva es el recuadro de esos píxeles, los demás puestos como se haya elegido (sin datos: fuera del procesamiento).</p>
 <p><b>Resultado</b>: la barra de procesamiento indica p. ej. <i>Processed before: global plane subtracted → zoom 133×126 px at column
 119, row 124</i>.  Para cambiar el número de píxeles, use [[process.geometry]] ▸ Redimensionar.</p>
 </how>
@@ -650,7 +685,7 @@ undécimo máximo: ΔX / 10 es el periodo.  Para el valor más preciso, mida en 
 </example>
 """),
     'process.fft': (
-        'acf0b40c51',
+        'b793a9e30c',
         'Filtro FFT 2D y densidad espectral de potencia',
         'La transformada de Fourier de una imagen: ver y medir periodicidades, filtrar frecuencias para quitarlas o conservarlas, y la densidad espectral de potencia.',
         """
@@ -717,6 +752,28 @@ Cortar, y puede seguirle otro filtro.</p>
 cut sobre la misma mancha muestra la imagen sin ella — p. ej. un moiré o una onda de densidad de carga eliminados mientras la red
 atómica permanece.</tip>
 <fig name="fft">Una red hexagonal con ruido y el centro de su FFT 2D (módulo, logarítmico): las seis manchas de Bragg.</fig>
+<h3>Snap lattice</h3>
+<p><b>Snap lattice</b> (en la lista <i>Filtro</i>) crea una [[analysis.lattice|red]] a partir de los picos de Bragg que usted
+elige.  Haga clic en <b>Filtro</b> y dibuje un área alrededor de dos o tres picos de la red, de direcciones distintas, como
+para un filtro (un clic solo crea un área pequeña): el pico de cada área queda <b>rodeado por un círculo de un color
+propio</b>, también su imagen especular, y marcado con su <b>periodo en el espacio real</b>, p. ej. <i>λ = 7.188 Å</i> — la
+distancia entre las filas de átomos.  Un <b>clic derecho</b> (o volver a pulsar Filtro) crea la red de esos picos y la
+dibuja abajo a la izquierda sobre la <b>imagen tal cual</b> (sin filtrar), con las <b>filas de átomos de cada pico en su
+color</b> — qué pico corresponde a qué filas; la barra de estado da su tipo, sus constantes y su rotación.  El <i>Crear
+ventana</i> que está debajo abre la imagen con su red y sus filas: allí <m>Procesar ▸ Red</m> la mueve sobre los átomos,
+conservando sus constantes y su rotación (<i>Bragg rows</i> muestra u oculta las filas).  <i>Deshacer último filtro</i>
+quita la red, y un filtro aplicado después también la quita.  En una 2D-FFT de una imagen cuyas X e Y tienen una misma
+unidad.</p>
+<p>La red es <i>Hexagonal</i>, <i>Square</i>, <i>Rectangular</i> o <i>Centred rectangular</i> cuando esa red ideal se
+mantiene sobre la medida en <b>toda la imagen</b> — a menos de una décima de la distancia entre vecinos en sus esquinas:
+una red desviada un 1 % está desviada un periodo entero al cabo de 100 periodos; si no, se conserva <b>tal como se
+mide</b> (<i>Oblique</i>, exactamente sus dos vectores) y la barra de estado indica a qué tipo se parece — elija ese tipo
+en la ventana Lattice para obtener la red ideal.  Se coloca sobre un <b>sitio brillante</b> (un átomo) cerca del centro de
+la imagen.  Un pico que no pertenece a la red de los demás (una mancha aislada) se descarta y se rodea en rojo; un área
+alrededor de la imagen especular de un pico ya elegido es el mismo pico (su color).</p>
+<tip>Bastan dos picos de Bragg de primer orden; un tercero (de una red hexagonal) u órdenes superiores hacen la red más
+precisa.  Con una <i>Window on image</i>, la red es la de la parte de la imagen dentro de la ventana, colocada cerca de su
+centro.</tip>
 <h3>Densidad espectral de potencia</h3>
 <p><b>Densidad espectral de potencia</b> abre la PSD frente a |k| en escalas logarítmicas (2D: promediada sobre anillos de |k|), con un
 <b>ajuste lineal</b> de log PSD frente a log k sobre un rango que usted elige — su pendiente es el exponente de PSD ∝ k<sup>pendiente</sup>
@@ -776,6 +833,20 @@ filtrada es</p>
 (δ<i>k</i> = min(δ<i>k</i><sub>x</sub>, δ<i>k</i><sub>y</sub>); anillo <i>b</i> = round(|<b>k</b>|/δ<i>k</i>)), hasta las
 esquinas; 1D — promediada sobre las líneas y plegada sobre <i>k</i> ≥ 0 (sumando los valores en ±<i>k</i>).  El ajuste es la
 recta log₁₀ PSD = <i>c</i> + pendiente · log₁₀ <i>k</i> ajustada por mínimos cuadrados sobre el rango elegido.</p>
+<p><b>Snap lattice</b>: en cada área, el punto más alto del módulo, refinado con la misma parábola, y luego desplazado al
+<b>vector de onda medio</b> de la red en la imagen — el <b>q</b> para el que la fase de la onda de la imagen
+<i>z</i>·e<sup>−2πi <b>q</b>·<b>r</b></sup>, promediada sobre dos periodos, deja de cambiar a lo largo de la imagen (no con
+una Window on image).  De cada par de picos de direcciones distintas, la base más corta <b>G</b><sub>1</sub>,
+<b>G</b><sub>2</sub> de su red que indexa más picos (<b>k</b> = <i>n</i><b>G</b><sub>1</sub> +
+<i>m</i><b>G</b><sub>2</sub>, <i>n</i> y <i>m</i> enteros a menos de 0.2) se ajusta a todos ellos por mínimos cuadrados;
+los vectores de la red se obtienen de</p>
+<formula>a<sub>i</sub> · G<sub>j</sub> = δ<sub>ij</sub></formula>
+<p>reducidos a los dos más cortos.  Su centro es el punto más alto, el más cercano al centro de la imagen, de
+Σ<sub>k</sub> |<i>c</i><sub>k</sub>| cos(2π <b>G</b><sub>k</sub>·<b>s</b> + φ<sub>k</sub>), siendo <i>c</i><sub>k</sub> la
+imagen (bajo una ventana de Hann) proyectada sobre cada onda de la red.  Se toma un tipo ideal cuando sus sitios quedan a
+menos de 0.1 × la distancia a los primeros vecinos de los medidos en las esquinas de la imagen.  Las filas de átomos de un
+pico <b>k</b> son las rectas <b>k</b>·(<b>r</b> − <b>r</b><sub>0</sub>) = <i>n</i>, con <i>n</i> entero y
+<b>r</b><sub>0</sub> un sitio: perpendiculares a <b>k</b>, separadas 1/|<b>k</b>|, pasando por los sitios.</p>
 </how>
 """),
     'process.geometry': (

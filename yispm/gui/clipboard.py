@@ -219,8 +219,18 @@ def export_look(view: QtWidgets.QGraphicsView, scale: float = 1.0):
     Items that are only there for the mouse (the "A" auto-range button, the
     colour bar's contrast handles, items marked :data:`HIDDEN_IN_COPIES`) are hidden, and for ``scale`` > 1 the lines
     pyqtgraph records in advance (axes, ticks, grid) and the symbol sizes are
-    scaled like :class:`_ScaledPenPainter` scales the other lines.
+    scaled like :class:`_ScaledPenPainter` scales the other lines.  The program's colours of the view are those of
+    the copies meanwhile (:func:`.graph_colours.copy_colours`: light, whatever the theme — unless chosen otherwise).
     """
+    from . import graph_colours
+
+    with graph_colours.copy_colours(view), _export_items(view, scale):
+        yield
+
+
+@contextlib.contextmanager
+def _export_items(view: QtWidgets.QGraphicsView, scale: float):
+    """:func:`export_look` once the view has the colours of the copies: the items hidden or scaled meanwhile."""
     import pyqtgraph as pg
 
     hidden, axes, scatters, legends = [], [], [], []

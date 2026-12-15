@@ -30,6 +30,7 @@ from PySide6 import QtCore, QtGui, QtWidgets
 
 from ..core.data import Axis, Channel, SpectrumData
 from ..core.units import format_quantity, prefixed_unit
+from . import graph_colours
 from ..processing.fitting import (MAX_ORDER, RESIDUALS, WEIGHTS, best_order, compare_orders, fit_mask, fit_weights,
                                   polynomial_fit)
 from .colour_bar import contrast_colour, set_axis_label
@@ -357,8 +358,8 @@ class CurveFitDialog(QtWidgets.QDialog):
         self.residual_bars = pg.BarGraphItem(x=[], height=[], width=1, brush=pg.mkBrush(90, 140, 220))
         self.residual_plot.addItem(self.residual_bars)
         self.residual_plot.addItem(self.residual_items)
-        self.residual_plot.addItem(pg.InfiniteLine(0.0, angle=0, pen=pg.mkPen((0, 0, 0), width=1,
-                                                                               style=QtCore.Qt.PenStyle.DashLine)))
+        self.residual_plot.addItem(graph_colours.ink(pg.InfiniteLine(
+            0.0, angle=0, pen=pg.mkPen((0, 0, 0), width=1, style=QtCore.Qt.PenStyle.DashLine)), self.residual_plot))
         # (in its corner while the mouse is over it, every fit's — user's wish)
         add_create_window_button(self.residual_plot, self.create_residual_plot_window)
         results = QtWidgets.QWidget()

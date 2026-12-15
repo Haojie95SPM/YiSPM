@@ -15,18 +15,20 @@ a voltajes bias sucesivos).  El programa crea películas a partir de ventanas de
 (su formato propio: los fotogramas y la configuración de la ventana).</p>
 """),
     'movies.create': (
-        '14a90844e4',
+        '626566f1fa',
         'Crear una película',
         'Elija las ventanas de imagen que serán fotogramas, previsualice la película y escriba su archivo.',
         """
-<p><m>Procesar ▸ Película ▸ Crear película</m> (barra de herramientas de imagen ▸ la tira de película) abre <i>Crear película a partir de imágenes</i>:</p>
+<p><m>Procesar ▸ Película ▸ Crear película</m> (barra de herramientas de imagen ▸ la tira de película) abre <i>Crear película a partir de imágenes</i>, con sus tres columnas en el
+orden del trabajo, de izquierda a derecha:</p>
 <ol>
-<li><i>Seleccionar…</i> elige el fotograma actual entre las ventanas de imagen (al principio, la imagen activa); <i>Añadir a la película</i>
-lo añade al final; <i>Adición múltiple…</i> añade varias imágenes a la vez, en el orden en que se hace clic en ellas.  Cada fotograma es la imagen
-tal como se muestra (su canal, con su procesamiento).</li>
-<li><i>ÚLTIMO FOTOGRAMA</i> muestra el último fotograma añadido (<i>Eliminar</i> lo quita); <i>VISTA PREVIA DE LA PELÍCULA</i> reproduce los fotogramas
-(<i>Retardo entre fotogramas</i>, 1 s al principio).</li>
-<li><i>Información del archivo ▸ Cambiar archivo…</i> elige el archivo de la película (al principio, <code>MOVIE_1.mpp</code>).</li>
+<li><i>Fotograma actual</i>: la imagen elegida y su procedencia.  <i>Seleccionar…</i> la elige entre las ventanas de imagen (al principio, la
+imagen activa); <i>Añadir a la película</i> la añade al final; <i>Adición múltiple…</i> añade varias imágenes a la vez, en el orden en que se
+hace clic en ellas.  Cada fotograma es la imagen tal como se muestra (su canal, con su procesamiento).</li>
+<li><i>Último fotograma añadido</i>: el último fotograma añadido, su procedencia y el número de fotogramas (<i>Eliminar</i> lo quita);
+<i>Vista previa de la película</i> reproduce los fotogramas (<i>Retardo entre fotogramas</i>, 1 s al principio).</li>
+<li><i>Archivo de la película</i> (bajo las columnas): <i>Cambiar archivo…</i> elige el archivo de la película (al principio,
+<code>MOVIE_1.mpp</code>).</li>
 <li><i>Aceptar</i> (con dos fotogramas como mínimo) escribe el archivo de la película y lo abre en una ventana de película.</li>
 </ol>
 <note>Los fotogramas con un número de píxeles distinto del primero se remuestrean a los píxeles de este; la película tiene el tamaño de

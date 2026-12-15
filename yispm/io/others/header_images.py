@@ -21,10 +21,8 @@
   offset, length, big-endian); the descriptor 0x8009 holds a binary header (title, instrument, columns, rows, X / Y
   sizes in µm, offsets, rotation, set point, sample and tip bias, Z gain and its unit), the descriptor 702 the int16
   values, the bottom line first.  Compressed data (descriptor 40) are not read.
-* **EZD data** (``.ezd``): an INI-like text header — ``[DataSet]`` (GroupCount, Gr<g>-Count, Gr<g>-Ch<c> = the
-  section of each channel) and one section per channel (Points, Lines, SaveBits 8 / 16 / 32, SaveMode Binary,
-  SaveSign Signed, SaveOrder Intel, Frame, Dim0 / 1 / 2 Name, Unit, Min, Range) —, ``#!``, then each channel's signed
-  integers in turn, the bottom line first: value = Min + Range × (raw + 2^bits / 2) / 2^bits.
+
+(EZD data, ``.ezd``, the older files of the ``.nid`` layout, are read by :mod:`yispm.io.nanosurf.nid`.)
 """
 
 from __future__ import annotations
@@ -336,79 +334,3 @@ class Hdf4ImageReader(FileReader):
         return [t.image(path, self.name, [t.channel(header["title"] or "Data", z, z_unit)],
                         header["width_um"] * MICROMETRE, header["height_um"] * MICROMETRE, metadata=header,
                         info=info)]
-
-
-# ----------------------------------------------------------------------------------------------- EZD
-def _ini(text: str) -> list[tuple[str, dict[str, str]]]:
-    """The ``[section]`` blocks of an INI-like text, in order, with their ``key=value`` lines (``--``: comments)."""
-    blocks: list[tuple[str, dict[str, str]]] = []
-    for line in (raw.strip() for raw in text.splitlines()):
-        if line.startswith("[") and line.endswith("]"):
-            blocks.append((line[1:-1], {}))
-        elif line and not line.startswith("--"):
-            if not blocks:
-                raise ReaderError("Text before the first [section]")
-            key, eq, value = line.partition("=")
-            if not eq:
-                raise ReaderError(f"Header line without '=': {line[:40]}")
-            blocks[-1][1][key] = value
-    return blocks
-
-
-@register_reader
-class EzdReader(FileReader):
-    name = "EZD data"
-    vendor = "Nanosurf (EZD)"
-    patterns = ("*.ezd",)
-    data_kind = "image"
-    experimental = True
-    listed = False
-
-    @classmethod
-    def sniff(cls, path: Path, head: bytes) -> int:
-        return 100 if head.startswith(b"[DataSet]\r\n") and path.suffix.lower() == ".ezd" else 0
-
-    def read(self, path: Path) -> list:
-        path = Path(path)
-        raw = path.read_bytes()
-        marker = raw.find(b"#!")
-        if marker < 0:
-            raise ReaderError("The data marker #! is missing")
-        blocks = _ini(raw[:marker].decode("latin-1"))
-        if not blocks or blocks[0][0] != "DataSet":
-            raise ReaderError("The header does not start with [DataSet]")
-        dataset, by_name = blocks[0][1], dict(blocks[1:])
-
-        def number(block: dict, key: str, default: float = 0.0) -> float:
-            try:
-                return float(block.get(key, default))
-            except ValueError:
-                return default
-
-        order = [dataset[f"Gr{g}-Ch{c}"] for g in range(int(number(dataset, "GroupCount")))
-                 for c in range(int(number(dataset, f"Gr{g}-Count"))) if f"Gr{g}-Ch{c}" in dataset]
-        pos, frames = marker + 2, []
-        for name in order:
-            block = by_name.get(name)
-            if block is None:
-                continue
-            cols, rows, bits = int(number(block, "Points")), int(number(block, "Lines")), int(number(block, "SaveBits"))
-            plain = (block.get("SaveMode", "Binary"), block.get("SaveSign", "Signed"),
-                     block.get("SaveOrder", "Intel")) == ("Binary", "Signed", "Intel")
-            if rows < 2 or bits not in (8, 16, 32) or not plain:
-                continue  # (not stored: no data block for it)
-            levels = 2.0 ** bits
-            values = t.array(raw, pos, rows * cols, f"i{bits}").reshape(rows, cols)
-            pos += rows * cols * bits // 8
-            q_z, z_unit = t.unit(block.get("Dim2Unit"))
-            z = q_z * (number(block, "Dim2Min") + t.usable(number(block, "Dim2Range")) * (values + levels / 2) / levels)
-            q_x, xy_unit = t.unit(block.get("Dim0Unit"))
-            q_y = t.unit(block.get("Dim1Unit"))[0]
-            direction = {"Scan forward": "forward", "Scan backward": "backward"}.get(block.get("Frame", ""), "")
-            frames.append(t.Frame(channel=t.channel(block.get("Dim2Name", name), t.bottom_up(z), z_unit, direction),
-                                  width=q_x * t.usable(number(block, "Dim0Range")),
-                                  height=q_y * t.usable(number(block, "Dim1Range")), xy_unit=xy_unit or "m"))
-        if not frames:
-            raise ReaderError("No image in the file")
-        info = next((b for n, b in blocks if n == "DataSet-Info"), {})
-        return t.images(path, self.name, frames, info)

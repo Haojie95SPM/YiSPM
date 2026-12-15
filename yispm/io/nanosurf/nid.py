@@ -1,6 +1,6 @@
 # YiSPM — Copyright © 2026 Haojie Guo. Licensed under the GNU GPL v3 or later: see the LICENSE file.
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""AFM ``.nid`` files.
+"""AFM ``.nid`` files (and the older ``.ezd`` files of the same layout: :class:`NanosurfEzdReader`).
 
 Layout, from the format's published open-source readers (MIT) and checked on example files
 (``Real file examples``, see docs/FILE_FORMATS.md):
@@ -291,7 +291,10 @@ class _Block:
         return result
 
 
-def read_blocks(raw: bytes, header: _Header) -> list[_Block]:
+def read_blocks(raw: bytes, header: _Header, from_start: bool = False) -> list[_Block]:
+    """The data blocks; they end with the file (as the published readers of .nid files take them) or, with
+    ``from_start``, begin right after ``#!`` (as open-source readers take .ezd files) — the same in every example
+    .nid file."""
     sections = header.channel_sections()
     layouts = []
     for name in sections:
@@ -300,10 +303,12 @@ def read_blocks(raw: bytes, header: _Header) -> list[_Block]:
         bits = int(_number(entries.get("SaveBits"), 32))
         if bits not in (8, 16, 32) or points < 0 or lines < 0:
             raise ReaderError(f"{name}: unsupported data layout ({points}×{lines}, {bits} bits)")
+        if entries.get("SaveMode", "Binary").strip().lower() != "binary":
+            raise ReaderError(f"{name}: data saved as {entries['SaveMode']!r}, only binary data are read")
         layouts.append((name, entries, points, lines, bits))
     total = sum(points * lines * bits // 8 for _, _, points, lines, bits in layouts)
-    offset = len(raw) - total  # the data end with the file (as the published readers take them)
-    if offset < header.data_start:
+    offset = header.data_start if from_start else len(raw) - total
+    if offset < header.data_start or header.data_start + total > len(raw):
         raise ReaderError(f"The file holds {len(raw) - header.data_start} bytes of data, its header "
                           f"describes {total} (truncated file?)")
     blocks = []
@@ -330,18 +335,19 @@ class NanosurfNidReader(FileReader):
     vendor = "Nanosurf"
     patterns = ("*.nid",)
     data_kind = "mixed"
+    DATA_FROM_START = False  # (the data blocks end with the file; True: they begin right after "#!")
 
     @classmethod
     def sniff(cls, path: Path, head: bytes) -> int:
         if head.lstrip(b"\xef\xbb\xbf \t\r\n").startswith(b"[DataSet]"):
-            return 90 if path.suffix.lower() == ".ezd" else 100  # (.ezd: the older format, its own reader)
+            return 90 if path.suffix.lower() == ".ezd" else 100  # (.ezd: the older files, NanosurfEzdReader)
         return 25 if cls.matches_name(path) else 0
 
     def read(self, path: Path) -> list:
         path = Path(path)
         raw = path.read_bytes()
         header = _Header(raw)
-        blocks = read_blocks(raw, header)
+        blocks = read_blocks(raw, header, from_start=self.DATA_FROM_START)
         info = self._info(header)
         metadata = header.metadata(blocks)
         images = self._images(path, header, [b for b in blocks if b.frame in IMAGE_FRAMES], info, metadata)
@@ -550,3 +556,23 @@ class NanosurfNidReader(FileReader):
         return SpectrumData(name=path.name, source_path=path, source_format="NID spectrum",
                             channels=channels, metadata=metadata, info=extra,
                             x=Axis(name=x_name or "Frequency", unit=x_unit, values=longest.x.copy()))
+
+
+@register_reader
+class NanosurfEzdReader(NanosurfNidReader):
+    """``.ezd`` files of the older software (easyScan): the same layout as ``.nid`` files — the ``[DataSet]``
+    header, ``#!``, each channel's integers in turn — as open-source readers describe it, the data read right after
+    ``#!``.  No example file was available: experimental."""
+
+    name = "EZD data"
+    vendor = "Nanosurf"
+    patterns = ("*.ezd",)
+    data_kind = "mixed"
+    experimental = True
+    DATA_FROM_START = True
+
+    @classmethod
+    def sniff(cls, path: Path, head: bytes) -> int:
+        if path.suffix.lower() == ".ezd" and head.lstrip(b"\xef\xbb\xbf \t\r\n").startswith(b"[DataSet]"):
+            return 100
+        return 20 if cls.matches_name(path) else 0

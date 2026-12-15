@@ -53,7 +53,8 @@ class FileReader(ABC):
 
     #: Human-readable format name shown in the GUI, e.g. "Scan image" (the kind of data, no product names).
     name: ClassVar[str] = ""
-    #: The software or maker whose files these are: shown only in Help ▸ Supported File Formats.
+    #: The software or maker whose files these are: shown only in Help ▸ Supported File Formats, whose table has one row
+    #: per vendor (the readers of one vendor are lines of its row).
     vendor: ClassVar[str] = ""
     #: Lower-case glob patterns, e.g. ("*.sxm",).
     patterns: ClassVar[tuple[str, ...]] = ()

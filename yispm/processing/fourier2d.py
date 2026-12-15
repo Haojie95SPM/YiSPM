@@ -354,22 +354,31 @@ def region_weights(transform: Transform, regions: list[dict]) -> np.ndarray:
     (Ellipse) or with the weight of the window from its centre to its edge alike in every direction
     (:data:`FFT_WINDOWS`) — or ``{"shape": "circle", "centre": (u, v), "radius": r}``.  Each area is weighed
     over the points of its box only (a few of the millions of a large transform)."""
-    u, v = transform.axis_values(1), transform.axis_values(0)  # (increasing)
     weights = np.zeros(transform.coefficients.shape)
     for region in regions:
         for area in (region, mirrored_region(transform, region)):
-            if area["shape"] == "circle":
-                (cu, cv), radius = area["centre"], abs(float(area["radius"]))
-                (low_u, high_u), (low_v, high_v) = (cu - radius, cu + radius), (cv - radius, cv + radius)
-            else:
-                u0, v0, u1, v1 = area["corners"]
-                (low_u, high_u), (low_v, high_v) = sorted((u0, u1)), sorted((v0, v1))
-            cols = slice(int(np.searchsorted(u, low_u, "left")), int(np.searchsorted(u, high_u, "right")))
-            rows = slice(int(np.searchsorted(v, low_v, "left")), int(np.searchsorted(v, high_v, "right")))
-            if cols.stop > cols.start and rows.stop > rows.start:
+            rows, cols, weight = region_points(transform, area)
+            if weight.size:
                 part = weights[rows, cols]
-                np.maximum(part, _region_weight(transform, area, u[None, cols], v[rows, None]), out=part)
+                np.maximum(part, weight, out=part)
     return weights
+
+
+def region_points(transform: Transform, region: dict) -> tuple[slice, slice, np.ndarray]:
+    """The points of the transform one region covers (not its mirror image): the rows and columns of its box and the
+    weight of each point of the box (0 … 1; an empty array when the box holds no point)."""
+    u, v = transform.axis_values(1), transform.axis_values(0)  # (increasing)
+    if region["shape"] == "circle":
+        (cu, cv), radius = region["centre"], abs(float(region["radius"]))
+        (low_u, high_u), (low_v, high_v) = (cu - radius, cu + radius), (cv - radius, cv + radius)
+    else:
+        u0, v0, u1, v1 = region["corners"]
+        (low_u, high_u), (low_v, high_v) = sorted((u0, u1)), sorted((v0, v1))
+    cols = slice(int(np.searchsorted(u, low_u, "left")), int(np.searchsorted(u, high_u, "right")))
+    rows = slice(int(np.searchsorted(v, low_v, "left")), int(np.searchsorted(v, high_v, "right")))
+    if cols.stop > cols.start and rows.stop > rows.start:
+        return rows, cols, _region_weight(transform, region, u[None, cols], v[rows, None])
+    return rows, cols, np.zeros((0, 0))
 
 
 def filtered_coefficients(transform: Transform, filters: list[tuple[str, list[dict]]]) -> np.ndarray:

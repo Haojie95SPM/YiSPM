@@ -10,8 +10,10 @@ profile, Flip horizontally /
 vertically, the influence radius (Maximum / Minimum / Average, its radius), Show selected points and Copy XYZ
 to clipboard.  The profiles of one Multiple profile line stay together: editing one edits them all.  The line of a
 line spectroscopy (Localize acquisition) is a dashed profile, whose menu can also show where its spectra were
-measured (``measured``: fractions of the line's length, following the line as it is edited).  While its window
-measures two points (Curve tool bar), the line shows where the two numbered lines of the graph are (crosses 1, 2).
+measured (``measured``: fractions of the line's length, following the line as it is edited), and where the spectrum
+cut of the line's window is (``cuts``, :meth:`ProfileManager.set_cuts`): a cross in the colour of its cursor, on the line
+and on the curve of the profile's window.  While its window measures two points (Curve tool bar), the line shows where
+the two numbered lines of the graph are (crosses 1, 2).
 
 * :class:`ProfileLine`    - the drawing of a profile's line on its image
 * :class:`Profile`        - one profile: its image, the points of its line, its window, its options
@@ -43,6 +45,12 @@ HANDLE_REACH = 6   # screen pixels: a press this near a point of a line takes th
 LINE_REACH = 4     # ... this near the line takes the whole line
 START_COLOUR = QtGui.QColor(255, 230, 0)  # the square at the first point (yellow)
 MEASURED_COLOUR = QtGui.QColor(0, 230, 255)  # the measured points of a line spectroscopy (as Localize acquisition's)
+# The spectrum cuts of a line spectroscopy: a filled "x" with a dark edge, in the colour of the cut's cursor (an "x", not
+# the "+" of a spectrum's place: told apart from it, and seen across a horizontal or vertical line)
+CUT_SYMBOL = "x"
+CUT_SIZE = 17         # screen pixels: on the image (as Localize acquisition's crosses)
+CUT_GRAPH_SIZE = 14   # ... on the curve of the profile's window
+CUT_EDGE = QtGui.QColor(0, 0, 0)
 LOOK_FOR_TEXT = {"maximum": "Maximum", "minimum": "Minimum", "average": "Average"}
 
 
@@ -106,8 +114,8 @@ class ProfileLine:
     """The line of a profile on its image: a light line on a dark one (seen on any colours; both dashed for a line
     spectroscopy), a small square at each of its points (the first one yellow), its number at the start;
     with an influence radius the band it covers (dashed); with Show selected points the points the profile took;
-    with Show the measured points those of a line spectroscopy; while its window measures two points, a white cross
-    on a dark one at each, numbered as the lines of the graph."""
+    with Show the measured points those of a line spectroscopy; its spectrum cuts, each an "x" in its colour; while
+    its window measures two points, a white cross on a dark one at each, numbered as the lines of the graph."""
 
     def __init__(self, plot, number: int):
         self.plot = plot
@@ -118,21 +126,24 @@ class ProfileLine:
         self.measured = pg.ScatterPlotItem(size=5, symbol="o", pen=pg.mkPen(0, 0, 0, width=0.8),
                                            brush=pg.mkBrush(MEASURED_COLOUR))
         self.handles = pg.ScatterPlotItem(size=7, symbol="s", pen=pg.mkPen(0, 0, 0))
+        self.cuts = pg.ScatterPlotItem(size=CUT_SIZE, symbol=CUT_SYMBOL, pen=pg.mkPen(CUT_EDGE, width=1.2))
+        self.cuts.setVisible(False)
         self.label = pg.TextItem(str(number), color=(255, 255, 255), fill=pg.mkBrush(0, 0, 0, 160), anchor=(1.1, 1.1))
         self.marks_dark = pg.ScatterPlotItem(size=19, symbol=_cross(), pen=pg.mkPen(0, 0, 0, width=4), brush=None)
         self.marks = pg.ScatterPlotItem(size=19, symbol=_cross(), pen=pg.mkPen(255, 255, 255, width=2), brush=None)
         # (as the labels of the lines in the graph)
         self.mark_labels = [pg.TextItem(str(k), color=(0, 0, 0), fill=pg.mkBrush(255, 255, 255, 230),
                                         border=pg.mkPen(0, 0, 0), anchor=(-0.25, 1.25)) for k in (1, 2)]
-        self.items = [self.band, self.dark, self.light, self.selected, self.measured, self.handles, self.label,
-                      self.marks_dark, self.marks, *self.mark_labels]
+        self.items = [self.band, self.dark, self.light, self.selected, self.measured, self.handles, self.cuts,
+                      self.label, self.marks_dark, self.marks, *self.mark_labels]
         for k, item in enumerate(self.items):
             item.setZValue(22 + 0.1 * k)
             plot.plot.vb.addItem(item, ignoreBounds=True)
 
     def update(self, points: list[QtCore.QPointF], colour, width: float, band=None,
                selected: list[QtCore.QPointF] = (), dashed: bool = False,
-               measured: list[QtCore.QPointF] = (), marks: list[QtCore.QPointF] = ()) -> None:
+               measured: list[QtCore.QPointF] = (), marks: list[QtCore.QPointF] = (),
+               cuts: list[tuple[QtCore.QPointF, QtGui.QColor]] = ()) -> None:
         colour = _colour(colour)
         x, y = [p.x() for p in points], [p.y() for p in points]
         pen = dash_pen if dashed else _pen
@@ -141,6 +152,12 @@ class ProfileLine:
         self.measured.setVisible(bool(measured))
         self.measured.setData([p.x() for p in measured], [p.y() for p in measured])
         self.handles.setData(x, y, brush=[pg.mkBrush(START_COLOUR)] + [pg.mkBrush(255, 255, 255)] * (len(points) - 1))
+        self.cuts.setVisible(bool(cuts))
+        if cuts:
+            self.cuts.setData([p.x() for p, _c in cuts], [p.y() for p, _c in cuts],
+                              brush=[pg.mkBrush(c) for _p, c in cuts])
+        else:
+            self.cuts.setData([], [])
         self.band.setVisible(band is not None)
         if band is not None:
             self.band.setData(*band, connect="finite", pen=_pen(colour, 1.0, dashed=True))
@@ -180,6 +197,9 @@ class Profile:
     dashed: bool = False  # a line spectroscopy's (Localize acquisition)
     measured: list[float] = dataclasses.field(default_factory=list)  # ... where its spectra were: fractions of its length
     show_measured: bool = False
+    #: ... where the spectrum cuts of its window are (fractions of its length) and the colours of their cursors
+    cuts: list[tuple[float, QtGui.QColor]] = dataclasses.field(default_factory=list)
+    cut_marks: object = None  # their crosses on the curve of its window (made with the first cut)
 
     @property
     def plot(self):
@@ -352,11 +372,14 @@ class ProfileManager(QtCore.QObject):
             self.active = None
 
     def _image_closed(self, key: int) -> None:
-        """An image closed: its profiles keep their windows (as they are), no more lines to edit."""
+        """An image closed: its profiles keep their windows (as they are, without the crosses of a line spectroscopy's
+        cuts), no more lines to edit."""
         for profile in [p for p in self.profiles if id(p.image) == key]:
             self.profiles.remove(profile)
             if profile in profile.group:
                 profile.group.remove(profile)
+            profile.cuts = []
+            self._graph_cuts(profile)
         editor = self._editors.pop(key, None)
         if editor is not None:
             editor.deleteLater()
@@ -479,7 +502,7 @@ class ProfileManager(QtCore.QObject):
             profile.line.update(profile.points, self.line_colour(profile), representation.current().profile_line_width,
                                 band, profile.selected if profile.show_selected else [], profile.dashed,
                                 self.measured_places(profile) if profile.show_measured else [],
-                                self.measure_marks(profile))
+                                self.measure_marks(profile), self.cut_places(profile))
         except RuntimeError:  # the image was closed
             pass
 
@@ -492,6 +515,100 @@ class ProfileManager(QtCore.QObject):
     def measured_places(profile: Profile) -> list[QtCore.QPointF]:
         """Where the spectra of a line spectroscopy were measured, on its line as it is now (axis units)."""
         return along(profile.points, profile.measured)
+
+    # ------------------------------------------------- the cuts of a line spectroscopy
+    def set_cuts(self, profile: Profile, cuts: list[tuple[float, QtGui.QColor]]) -> None:
+        """Where the spectrum cuts of a line spectroscopy are along its line (Localize acquisition, the line window's
+        cursors moved): ``cuts`` (fraction of the line's length, colour of the cut's cursor) — a cross at each on the
+        line and on the curve of the profile's window; none: no crosses."""
+        profile.cuts = [(float(f), QtGui.QColor(c)) for f, c in cuts]
+        if profile in self.profiles:
+            self.draw(profile)
+        self._graph_cuts(profile)
+
+    @staticmethod
+    def cut_places(profile: Profile) -> list[tuple[QtCore.QPointF, QtGui.QColor]]:
+        """The spectrum cuts of a line spectroscopy on its line as it is now (axis units), with their colours."""
+        if not profile.cuts:
+            return []
+        places = along(profile.points, [f for f, _c in profile.cuts])
+        return [(place, colour) for place, (_f, colour) in zip(places, profile.cuts)]
+
+    @staticmethod
+    def graph_cut_places(profile: Profile) -> list[tuple[float, float, QtGui.QColor]]:
+        """The spectrum cuts of a line spectroscopy on the curve of the profile's window: (x, y) where each is on its
+        first curve as plotted (logarithmic axes: their logarithms), with their colours; none without a curve."""
+        widget = profile.window.widget()
+        curves = widget.plotted_curves(widget.plot) if profile.cuts else []
+        if not curves:
+            return []
+        xs, ys = profile.image.profile_positions(profile.points)
+        x = np.asarray(widget.dataset.x.values, dtype=float)
+        n = min(len(x), len(xs))
+        if n < 2:
+            return []
+        # the fraction of the line's length at each point of the profile (the cuts are given so, :func:`along`)
+        lengths = np.concatenate([[0.0], np.cumsum(np.hypot(np.diff(xs[:n]), np.diff(ys[:n])))])
+        if not lengths[-1] > 0:
+            return []
+        x, fractions = x[:n], lengths / lengths[-1]
+        x_steps = [step for step in widget.curve_steps if step.get("step") in X_STEPS]
+        if x_steps:  # x as plotted (Invert X, Redimension): the fractions on the same points
+            x, fractions, _unit = process_curves(x, fractions, x_steps)
+        known = np.isfinite(x) & np.isfinite(fractions)
+        order = np.argsort(fractions[known])
+        x_along, f_along = x[known][order], fractions[known][order]
+        _name, cx, cy, _unit = curves[0]
+        cx, cy = np.asarray(cx, dtype=float), np.asarray(cy, dtype=float)
+        ok = np.isfinite(cx) & np.isfinite(cy)
+        if len(f_along) < 2 or ok.sum() < 2:
+            return []
+        order = np.argsort(cx[ok])
+        cx, cy = cx[ok][order], cy[ok][order]
+        ctrl = widget.plot.getPlotItem().ctrl
+        log_x, log_y = ctrl.logXCheck.isChecked(), ctrl.logYCheck.isChecked()
+        places = []
+        for fraction, colour in profile.cuts:
+            at = float(np.interp(fraction, f_along, x_along))
+            value = float(np.interp(at, cx, cy))
+            if log_x:
+                at = math.log10(at) if at > 0 else math.nan
+            if log_y:
+                value = math.log10(value) if value > 0 else math.nan
+            if math.isfinite(at) and math.isfinite(value):
+                places.append((at, value, colour))
+        return places
+
+    def _graph_cuts(self, profile: Profile) -> None:
+        """The crosses of a line spectroscopy's cuts on the curve of the profile's window, drawn again — also each
+        time its curve is (``after_restyle``: its line edited, its curve processing...); none once the profile is no
+        longer edited (its image closed)."""
+        try:
+            widget = profile.window.widget()
+            plot = getattr(widget, "plot", None)
+        except RuntimeError:  # (its window was closed)
+            return
+        if not isinstance(plot, pg.PlotWidget):
+            return
+        item = profile.cut_marks
+        if item is None:
+            if not profile.cuts:
+                return
+            item = pg.ScatterPlotItem(size=CUT_GRAPH_SIZE, symbol=CUT_SYMBOL, pen=pg.mkPen(CUT_EDGE, width=1.0))
+            item.setZValue(20)  # (over the curves)
+            plot.getPlotItem().vb.addItem(item, ignoreBounds=True)  # (not a curve of the graph: stays when drawn again)
+            profile.cut_marks = item
+            plot.after_restyle = [*getattr(plot, "after_restyle", ()), lambda p=profile: self._graph_cuts(p)]
+        try:
+            places = self.graph_cut_places(profile) if profile in self.profiles else []
+        except RuntimeError:  # (its image was closed)
+            places = []
+        item.setVisible(bool(places))
+        if places:
+            item.setData([x for x, _y, _c in places], [y for _x, y, _c in places],
+                         brush=[pg.mkBrush(c) for _x, _y, c in places])
+        else:
+            item.setData([], [])
 
     @staticmethod
     def measure_marks(profile: Profile) -> list[QtCore.QPointF]:

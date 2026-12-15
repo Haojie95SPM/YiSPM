@@ -42,6 +42,7 @@ from ..processing.graphs import (PEAK_BACKGROUNDS, PEAK_ORDERS, PSDF_WINDOWS, ST
                                  GraphPeak, align_curves, curve_statistics, graph_peaks, statistical_function,
                                  widest_curve)
 from . import clipboard
+from . import graph_colours
 from .colour_bar import NEUTRAL_CONTRAST, contrast_colour  # noqa: F401 (NEUTRAL_CONTRAST: also used from here)
 from .data_windows import pixel_span, set_axis_label, style_plot
 from .representation import ColourButton
@@ -538,6 +539,7 @@ class CurveMeasurement(QtCore.QObject):
                                               "border": (0, 0, 0)})
             line.setToolTip(f"Point {k}: drag it along the graph")
             box.addItem(line, ignoreBounds=True)  # (not a curve of the graph; stays when it is drawn again)
+            graph_colours.ink(line, plot)  # (black on light graphs, light on dark ones)
             line.sigPositionChanged.connect(self.update)
             self.lines.append(line)
         self.points = pg.ScatterPlotItem(size=12, symbol="+", pen=pg.mkPen(MEASURE_COLOUR, width=2))

@@ -16,14 +16,16 @@ format: the frames and the window's settings).</p>
         page("movies.create", "Create a movie",
              "Choose image windows as frames, preview the movie, and write it.",
              """
-<p><m>Process ▸ Movie ▸ Create Movie</m> (Image tool bar ▸ the film strip) opens <i>Create movie from images</i>:</p>
+<p><m>Process ▸ Movie ▸ Create Movie</m> (Image tool bar ▸ the film strip) opens <i>Create movie from images</i>, its three
+columns in the order of the work, from left to right:</p>
 <ol>
-<li><i>Select…</i> chooses the current frame among the image windows (the active image at first); <i>Add to movie</i> adds
-it at the end; <i>Multiple add…</i> adds several images at once, in the order clicked.  Each frame is the image as shown
-(its channel, with its processing).</li>
-<li><i>Last frame</i> shows the frame added last (<i>Remove</i> takes it out); <i>Movie preview</i> plays the frames
-(<i>Delay between frames</i>, 1 s at first).</li>
-<li><i>File info ▸ Change file…</i> chooses the movie file (<code>MOVIE_1.mpp</code> at first).</li>
+<li><i>Current frame</i>: the image chosen and where it comes from.  <i>Select…</i> chooses it among the image windows (the
+active image at first); <i>Add to movie</i> adds it at the end; <i>Multiple add…</i> adds several images at once, in the
+order clicked.  Each frame is the image as shown (its channel, with its processing).</li>
+<li><i>Last frame added</i>: the frame added last, where it comes from and the number of frames (<i>Remove</i> takes it
+out); <i>Movie preview</i> plays the frames (<i>Delay between frames</i>, 1 s at first).</li>
+<li><i>Movie file</i> (under the columns): <i>Change file…</i> chooses the movie file (<code>MOVIE_1.mpp</code> at
+first).</li>
 <li><i>OK</i> (two frames at least) writes the movie file and opens it in a movie window.</li>
 </ol>
 <note>Frames with another number of pixels than the first are resampled to its pixels; the movie has the first frame's

@@ -67,15 +67,58 @@ def frame_text(frame: ImageData) -> str:
 
 
 def _picture_label() -> QtWidgets.QLabel:
-    """A sunken square for a picture of a frame."""
+    """A sunken square for a picture of a frame, in the colour of fields (white, or dark with the dark theme)."""
     label = QtWidgets.QLabel()
     label.setFixedSize(PICTURE, PICTURE)
-    label.setFrameShape(QtWidgets.QFrame.Shape.Panel)
+    label.setFrameShape(QtWidgets.QFrame.Shape.StyledPanel)
     label.setFrameShadow(QtWidgets.QFrame.Shadow.Sunken)
-    label.setLineWidth(2)
     label.setAlignment(QtCore.Qt.AlignmentFlag.AlignCenter)
-    label.setStyleSheet("QLabel { background: white; }")
+    label.setBackgroundRole(QtGui.QPalette.ColorRole.Base)
+    label.setAutoFillBackground(True)
     return label
+
+
+class _Caption(QtWidgets.QLabel):
+    """A wrapped text that asks for the height of its lines: a layout counts no more than one line of a wrapped label
+    in its minimum (the column squeezed, the text was drawn over the picture above it)."""
+
+    def setText(self, text: str) -> None:  # noqa: N802 (Qt name)
+        super().setText(text)
+        self.setMinimumHeight(self.heightForWidth(self.width()))
+
+    def hasHeightForWidth(self) -> bool:  # noqa: N802 (Qt name; its width is fixed: its height asked as above)
+        return False
+
+
+def _caption() -> QtWidgets.QLabel:
+    """The text under a picture of Create movie (centred, wrapped within its column)."""
+    label = _Caption()
+    label.setWordWrap(True)
+    label.setAlignment(QtCore.Qt.AlignmentFlag.AlignHCenter | QtCore.Qt.AlignmentFlag.AlignTop)
+    label.setTextInteractionFlags(QtCore.Qt.TextInteractionFlag.TextSelectableByMouse)
+    label.setFixedWidth(PICTURE + 20)  # (as wide as the picture: its lines wrapped there, its height follows)
+    return label
+
+
+def _column(title: str, picture: QtWidgets.QLabel, parts: list, buttons: list) -> QtWidgets.QGroupBox:
+    """A column of Create movie: its ``title``, its ``picture`` on top, the ``parts`` under it (labels, rows), its
+    ``buttons`` (or rows) at its foot — level with those of the other columns."""
+    box = QtWidgets.QGroupBox(title)
+    layout = QtWidgets.QVBoxLayout(box)
+    layout.addWidget(picture, 0, QtCore.Qt.AlignmentFlag.AlignHCenter)
+    for part in parts:
+        if isinstance(part, QtWidgets.QLayout):
+            layout.addLayout(part)
+        else:
+            layout.addWidget(part, 0, QtCore.Qt.AlignmentFlag.AlignHCenter)
+    layout.addStretch(1)
+    for button in buttons:
+        if isinstance(button, QtWidgets.QLayout):
+            layout.addLayout(button)
+        else:
+            layout.addWidget(button)
+    box.setMinimumWidth(PICTURE + 40)
+    return box
 
 
 def _show_picture(label: QtWidgets.QLabel, picture: QtGui.QPixmap | QtGui.QImage | None) -> None:
@@ -344,10 +387,12 @@ class MovieWindow(ImageWindow):
 class CreateMovieDialog(QtWidgets.QDialog):
     """Create movie from images: the frames are the images shown in image windows, in the order added.
 
-    *Select...* chooses the current frame among the image windows (SPM IMAGE Selection), *Add to movie* adds it;
-    *Multiple add...* adds several images at once, in the order clicked.  The last frame added is shown (*Remove*
-    takes it out again) and the preview plays the frames one after the other (*Delay*, 1 s at first).  *Change
-    file...* chooses the movie file (``.mpp``); OK makes the movie (at least two frames).
+    Three columns, in the order of the work (user's wish): *Current frame* — its picture and where it comes from;
+    *Select...* chooses it among the image windows (SPM IMAGE Selection), *Add to movie* adds it, *Multiple add...*
+    adds several images at once, in the order clicked —; *Last frame added* — its picture, where it comes from, the
+    number of frames, *Remove* (takes it out again) —; *Movie preview* — the frames played one after the other, the
+    *Delay between frames* (1 s at first).  Under them the *Movie file* (``.mpp``; *Change file...*), then OK (it makes
+    the movie: at least two frames) and Cancel.
     """
 
     def __init__(self, windows: list[ImageWindow], current: ImageWindow | None, path: str | Path, parent=None):
@@ -361,32 +406,35 @@ class CreateMovieDialog(QtWidgets.QDialog):
         self._looks: list[tuple[str, bool]] = []  # (palette, reversed) of the window of each frame
         self._shown = 0  # the frame of the preview
 
-        file_box = QtWidgets.QGroupBox("File info:")
-        self.label_file = QtWidgets.QLabel()  # (a long path: shortened in the middle, whole in the tool tip)
-        self.label_file.setSizePolicy(QtWidgets.QSizePolicy.Policy.Ignored, QtWidgets.QSizePolicy.Policy.Preferred)
-        self.label_file.setMinimumWidth(300)
-        self.btn_file = QtWidgets.QPushButton("Change file ...")
-        self.btn_file.setToolTip(f"The movie file ({MOVIE_EXTENSION}) written by OK")
-        file_layout = QtWidgets.QVBoxLayout(file_box)
-        file_row = QtWidgets.QHBoxLayout()
-        file_row.addWidget(QtWidgets.QLabel("Current file:"))
-        file_row.addWidget(self.label_file, 1)
-        file_layout.addLayout(file_row)
-        file_layout.addWidget(self.btn_file, 0, QtCore.Qt.AlignmentFlag.AlignHCenter)
+        # Three columns, in the order of the work (user's wish: tidy, the steps from left to right): the image of the
+        # current frame and the buttons that add it — the frames added (the last one, how many, Remove) — the preview
+        # of the movie (its delay); under them the movie file, then OK and Cancel.  Each column: its picture on top,
+        # what it shows under it, its buttons at its foot, level with the others'.
+        self.picture_current = _picture_label()
+        self.label_frame = _caption()
+        self.btn_select = QtWidgets.QPushButton("Select...")
+        self.btn_select.setToolTip("Choose the image of the current frame among the image windows")
+        self.btn_add = QtWidgets.QPushButton("Add to movie")
+        self.btn_add.setToolTip("Add the current frame at the end of the movie")
+        self.btn_multiple = QtWidgets.QPushButton("Multiple add...")
+        self.btn_multiple.setToolTip("Choose several image windows: each one is added, in the order clicked")
+        current_box = _column("Current frame", self.picture_current, [self.label_frame],
+                              [self.btn_select, self.btn_add, self.btn_multiple])
 
-        frame_box = QtWidgets.QGroupBox("Frame info:")
-        self.label_frame = QtWidgets.QLabel()
-        self.label_frame.setWordWrap(True)
-        self.label_frame.setFixedWidth(230)
+        self.picture_last = _picture_label()
+        self.label_last = _caption()
         self.label_count = QtWidgets.QLabel()
-        frame_layout = QtWidgets.QFormLayout(frame_box)
-        frame_layout.addRow("Current frame:", self.label_frame)
-        frame_layout.addRow("Number of frames added:", self.label_count)
+        self.label_count.setToolTip("Frames in the movie (at least two)")
+        count_row = QtWidgets.QHBoxLayout()
+        count_row.addWidget(QtWidgets.QLabel("Number of frames added:"))
+        count_row.addWidget(self.label_count)
+        count_row.addStretch(1)
+        self.btn_remove = QtWidgets.QPushButton("Remove")
+        self.btn_remove.setToolTip("Take the last frame added out of the movie")
+        last_box = _column("Last frame added", self.picture_last, [self.label_last, count_row], [self.btn_remove])
 
-        preview_box = QtWidgets.QGroupBox("MOVIE PREVIEW:")
         self.picture_preview = _picture_label()
-        self.label_preview = QtWidgets.QLabel()
-        self.label_preview.setAlignment(QtCore.Qt.AlignmentFlag.AlignCenter)
+        self.label_preview = _caption()
         self.spin_delay = QtWidgets.QDoubleSpinBox()
         self.spin_delay.setRange(0.05, 60.0)
         self.spin_delay.setDecimals(2)
@@ -394,59 +442,38 @@ class CreateMovieDialog(QtWidgets.QDialog):
         self.spin_delay.setSuffix(" s")
         self.spin_delay.setValue(DEFAULT_DELAY)
         self.spin_delay.setToolTip("Delay between two frames (the preview, and the movie when it plays)")
-        preview_layout = QtWidgets.QVBoxLayout(preview_box)
-        preview_layout.addWidget(self.picture_preview, 0, QtCore.Qt.AlignmentFlag.AlignHCenter)
-        preview_layout.addWidget(self.label_preview)
-        delay_row = QtWidgets.QHBoxLayout()
-        delay_row.addWidget(QtWidgets.QLabel("Delay between frames:"))
-        delay_row.addWidget(self.spin_delay)
-        preview_layout.addLayout(delay_row)
+        # (the label above its box, both as wide as the column: the whole label shown, in any language — side by side
+        # it was cut in a column as narrow as the picture)
+        delay_label = QtWidgets.QLabel("Delay between frames:")
+        delay_label.setWordWrap(True)
+        delay_label.setBuddy(self.spin_delay)
+        preview_box = _column("Movie preview", self.picture_preview, [self.label_preview], [delay_label, self.spin_delay])
 
-        current_box = QtWidgets.QGroupBox("CURRENT FRAME:")
-        current_box.setAlignment(QtCore.Qt.AlignmentFlag.AlignHCenter)
-        self.picture_current = _picture_label()
-        self.btn_select = QtWidgets.QPushButton("Select...")
-        self.btn_select.setToolTip("Choose the image of the current frame among the image windows")
-        self.btn_add = QtWidgets.QPushButton("Add to movie")
-        self.btn_add.setToolTip("Add the current frame at the end of the movie")
-        self.btn_multiple = QtWidgets.QPushButton("Multiple add...")
-        self.btn_multiple.setToolTip("Choose several image windows: each one is added, in the order clicked")
-        current_layout = QtWidgets.QVBoxLayout(current_box)
-        current_layout.addWidget(self.picture_current, 0, QtCore.Qt.AlignmentFlag.AlignHCenter)
-        current_layout.addStretch(1)
-        for widget in (self.btn_select, self.btn_add, self.btn_multiple):
-            current_layout.addWidget(widget)
-        current_box.setFixedWidth(PICTURE + 40)
-
-        last_box = QtWidgets.QGroupBox("LAST FRAME:")
-        last_box.setAlignment(QtCore.Qt.AlignmentFlag.AlignHCenter)
-        self.picture_last = _picture_label()
-        self.btn_remove = QtWidgets.QPushButton("Remove")
-        self.btn_remove.setToolTip("Take the last frame added out of the movie")
-        last_layout = QtWidgets.QVBoxLayout(last_box)
-        last_layout.addWidget(self.picture_last, 0, QtCore.Qt.AlignmentFlag.AlignHCenter)
-        last_layout.addStretch(1)
-        last_layout.addWidget(self.btn_remove)
-        last_box.setFixedWidth(PICTURE + 40)
+        self.label_file = QtWidgets.QLineEdit()  # (the whole path, read only: scrolled, in its tool tip too)
+        self.label_file.setReadOnly(True)
+        self.label_file.setMinimumWidth(280)
+        self.btn_file = QtWidgets.QPushButton("Change file...")
+        self.btn_file.setToolTip(f"The movie file ({MOVIE_EXTENSION}) written by OK")
+        file_row = QtWidgets.QHBoxLayout()
+        file_row.addWidget(QtWidgets.QLabel("Movie file:"))
+        file_row.addWidget(self.label_file, 1)
+        file_row.addWidget(self.btn_file)
 
         self.buttons = QtWidgets.QDialogButtonBox(QtWidgets.QDialogButtonBox.StandardButton.Ok
-                                                  | QtWidgets.QDialogButtonBox.StandardButton.Cancel,
-                                                  QtCore.Qt.Orientation.Vertical)
+                                                  | QtWidgets.QDialogButtonBox.StandardButton.Cancel)
         self.buttons.accepted.connect(self.accept)
         self.buttons.rejected.connect(self.reject)
-        top = QtWidgets.QHBoxLayout()
-        top.addWidget(file_box, 1)
-        top.addWidget(self.buttons, 0, QtCore.Qt.AlignmentFlag.AlignTop)
-        left = QtWidgets.QVBoxLayout()
-        left.addWidget(frame_box)
-        left.addWidget(preview_box, 1)
-        bottom = QtWidgets.QHBoxLayout()
-        bottom.addLayout(left)
-        bottom.addWidget(current_box)
-        bottom.addWidget(last_box)
+        for button in (self.btn_select, self.btn_add, self.btn_multiple, self.btn_remove, self.btn_file):
+            button.setAutoDefault(False)  # (Enter: OK, not the button that had the focus)
+        columns = QtWidgets.QHBoxLayout()
+        for box in (current_box, last_box, preview_box):
+            columns.addWidget(box, 1)
         layout = QtWidgets.QVBoxLayout(self)
-        layout.addLayout(top)
-        layout.addLayout(bottom, 1)
+        layout.addLayout(columns, 1)
+        layout.addLayout(file_row)
+        layout.addWidget(self.buttons)
+        # (never smaller than its contents: the captions' wrapped lines — longer as frames are added — keep their room)
+        layout.setSizeConstraint(QtWidgets.QLayout.SizeConstraint.SetMinimumSize)
 
         self.timer = QtCore.QTimer(self)
         self.timer.timeout.connect(self._next_preview)
@@ -464,18 +491,9 @@ class CreateMovieDialog(QtWidgets.QDialog):
     def set_path(self, path: str | Path) -> None:
         path = Path(path)
         self.path = path if path.suffix.lower() == MOVIE_EXTENSION else path.with_name(path.name + MOVIE_EXTENSION)
-        self._show_path()
+        self.label_file.setText(str(self.path))
+        self.label_file.setCursorPosition(0)  # (a long path: its beginning shown, the rest scrolled)
         self.label_file.setToolTip(str(self.path))
-
-    def _show_path(self) -> None:
-        width = max(self.label_file.width(), self.label_file.minimumWidth())
-        self.label_file.setText(self.label_file.fontMetrics().elidedText(
-            str(self.path), QtCore.Qt.TextElideMode.ElideMiddle, width))
-
-    def resizeEvent(self, event) -> None:  # noqa: N802 (Qt name)
-        super().resizeEvent(event)
-        if hasattr(self, "label_file"):  # (the path shortened to the room it has)
-            self._show_path()
 
     def change_file(self) -> None:
         path, _ = QtWidgets.QFileDialog.getSaveFileName(self, "Movie file", str(self.path),
@@ -487,7 +505,7 @@ class CreateMovieDialog(QtWidgets.QDialog):
         """The image of the current frame (None: none chosen)."""
         self.current = window
         if window is None:
-            self.label_frame.setText("(none: Select... an image)")
+            self.label_frame.setText("No image chosen: Select... one")
             _show_picture(self.picture_current, None)
         else:
             self.label_frame.setText(frame_text(frame_from_window(window)))
@@ -545,6 +563,7 @@ class CreateMovieDialog(QtWidgets.QDialog):
     def _update(self) -> None:
         count = len(self.frames)
         self.label_count.setText(str(count))
+        self.label_last.setText(frame_text(self.frames[-1]) if count else "No frame added yet")
         self.btn_add.setEnabled(self.current is not None)
         self.btn_select.setEnabled(bool(self.windows))
         self.btn_multiple.setEnabled(bool(self.windows))

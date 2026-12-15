@@ -138,6 +138,10 @@ class Stack3DWindow(DataWindow):
         """The 3D view: what Edit ▸ Copy and File ▸ Save As (pictures) take."""
         return self.panel.view
 
+    def main_plot_widget(self) -> QtWidgets.QWidget:
+        """The 3D view alone (View ▸ Grid Workspace ▸ Show only the data plots)."""
+        return self.panel.view
+
     def data_text(self, plot, digits: int = 6, header: bool = True) -> tuple[str, str]:
         raise ValueError("A 3D view has no table of numbers: copy or save it as a picture")
 

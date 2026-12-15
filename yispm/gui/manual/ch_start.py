@@ -57,13 +57,13 @@ previews in every open data browser — also the four grid buttons of the main t
 (40 px) icons in the Image and Curve tool bars (kept for the next start).  The tools are laid out again in the window's
 width: smaller icons may put them all on one row, larger ones on more rows (the image tools with <m>View ▸ Full image
 toolbar</m>; see [[windows.toolbars]]).</li>
-<li><m>View ▸ Theme</m>: <b>Auto</b> (light or dark as the system is set, following it when it changes — at first),
-<b>Light</b>, <b>Dark</b>, <b>Light / Dark Schedule</b> or <b>Custom design</b>: the colours of the windows, menus,
+<li><m>View ▸ Theme</m>: <b>Auto</b> (light or dark as the system is set, following it when it changes), <b>Light</b>
+(at first), <b>Dark</b>, <b>Light / Dark Schedule</b> or <b>Custom design</b>: the colours of the windows, menus,
 tool bars and dialogs (kept for the next start).  <b>Light / Dark Schedule</b> asks a schedule — the time the light
 theme starts and the time the dark one starts (e.g. 07:00 and 19:00; each until the other starts, over midnight too) —
-and follows it while the program runs; chosen again, it asks the schedule again.  The graphs and maps keep their own
-colours (white figures, as copied and printed), the manual its white page; the grey hints and coloured notes are
-lightened on a dark background.</li>
+and follows it while the program runs; chosen again, it asks the schedule again.  The graphs and maps follow with colours
+of their own — dark with the dark theme, light in their copies (<m>View ▸ Theme ▸ Graph Colours</m>) —, the manual keeps
+its white page; the grey hints and coloured notes are lightened on a dark background.</li>
 <li><m>View ▸ Theme ▸ Custom design</m>: the colour of every part of the program, chosen one by one — the program keeps
 its look and layout (its style, spacing, sizes and fonts, as with Light and Dark): only its colours change.  Start from a
 design — the classic ones (Light, Dark, Midnight, Graphite, Ocean, Forest, Sand, Rose, Lavender, High contrast), soft and
@@ -87,11 +87,17 @@ the colour and picture with Auto, Light, Dark and the schedule.</li>
 it was.  <b>Save design...</b> and <b>Load design...</b> take a design to another computer (a .json file).  The parts
 the system draws in shades of its own — the tabs, the scroll bars, the item pointed in a menu, the title bars of the
 windows — keep them, over the windows' colours.  Chosen again, it opens the design to change it.</li>
+<li><m>View ▸ Theme ▸ Graph Colours</m>: the program's colours of graphs and maps — background, axis lines and ticks,
+numbers, titles, grid lines — for the light theme and for the dark one, each chosen with a click (<i>Default colours</i>:
+white and black, dark and light grey).  <i>Dark graphs and maps with the dark theme</i> (on at first; off: the light
+colours with every theme); <i>Copies and saved pictures in the light colours</i> (on at first: Edit ▸ Copy, Save As and
+Batch export give white figures for papers whatever the theme; off: as shown).  Only the colours nobody chose follow:
+those set in Curve drawn settings or Image drawn settings stay as set.  The open graphs and maps follow each change.</li>
 <li><m>View ▸ Main</m>: show or hide the main tool bar; <m>View ▸ Status bar</m>: show or hide the status bar.</li>
 <li><m>View ▸ Tool Bar Position</m>: every tool bar at the <i>Top</i> (at first) or <i>Bottom</i> of the workspace,
 horizontal, or on its <i>Left</i> or <i>Right</i>, vertical (see [[windows.toolbars]]).</li>
 <li><m>View ▸ Full image toolbar</m>: when the Image tool bar is wider than the window, its last tools go to the rows
-below — as many as needed — instead of hiding behind the » button (see [[windows.toolbars]]).</li>
+below — as many as needed — instead of hiding behind the » button (ticked at first; see [[windows.toolbars]]).</li>
 </ul>
 """,
              where=("View ▸ Preview Size ▸ Small previews", "View ▸ Preview Size ▸ Medium previews",
@@ -102,9 +108,10 @@ below — as many as needed — instead of hiding behind the » button (see [[wi
                     "View ▸ Tool Bar Position ▸ Left", "View ▸ Tool Bar Position ▸ Right",
                     "View ▸ Theme ▸ Auto", "View ▸ Theme ▸ Light", "View ▸ Theme ▸ Dark",
                     "View ▸ Theme ▸ Light / Dark Schedule", "View ▸ Theme ▸ Custom design",
+                    "View ▸ Theme ▸ Graph Colours",
                     "View ▸ Main", "View ▸ Status bar"),
              code=("yispm/gui/main_window.py", "yispm/gui/app.py", "yispm/gui/theme.py",
-                   "yispm/gui/custom_design.py")),
+                   "yispm/gui/custom_design.py", "yispm/gui/graph_colours.py")),
         page("start.first-image", "Example 1: from a raw image to a figure",
              "Open a topography, level it, measure a step with a profile and copy it into a presentation.",
              """

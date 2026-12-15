@@ -7,11 +7,11 @@ Status legend:
 * **experimental**: layout partly guessed. The reader validates the file size and refuses files that don't match, rather than returning wrong data.
 
 Real files used for the checks are in `Real file examples/` (Nanonis,
-CreaTec, WSxM, and `WSxM data format/` for legacy WSxM; Omicron SCALA and MATRIX, RHK SM4, JPK and Asylum
-Research from open-source projects and an open dataset); `tests/test_real_files.py`, `tests/test_readers.py`
-and the tests of each newer reader (`tests/test_omicron_scala.py`, `test_omicron_matrix.py`, `test_rhk_sm4.py`,
-`test_jpk.py`, `test_asylum.py`) repeat the checks.  These files and tests are kept in the author's copy, not in
-the public repository.  If a reader fails or shows wrong values on one of your files, please report it on the
+CreaTec, WSxM, and `WSxM data format/` for legacy WSxM; Omicron SCALA and MATRIX, RHK SM4, JPK, Asylum
+Research and AFMWorkshop from open-source projects and an open dataset); `tests/test_real_files.py`, `tests/test_readers.py`
+and the tests of each newer reader (`tests/test_omicron_scala.py`, `test_omicron_matrix.py`, `test_omicron_flat.py`,
+`test_rhk_sm4.py`, `test_jpk.py`, `test_asylum.py`, `test_afmworkshop.py`) repeat the checks.  The tests are in the
+repository; the files stay on the authors' computers (the tests that need them skip without them).  If a reader fails or shows wrong values on one of your files, please report it on the
 repository's *Issues* page (with the file, if you can share it): it becomes a test case.
 
 ### Sweeps that go back and forth (all formats)
@@ -362,6 +362,15 @@ ordinary 8-bit TIFF picture with the measurement in private TIFF tags:
 spectroscopy files (`image_type` 1 and 2) — they are refused with a clear
 message.  Example files are welcome (the repository's *Issues* page).
 
+### Park Systems force curve maps (`.ps-ppt`): **experimental**
+
+YiSPM's own reader (`yispm/io/others/movies_maps_packed.py`, listed in the Park Systems row since 2026-12-11), from the
+format's layout: `PS-PPT/v1\n`, the number of frames (24 bits), 12 bytes, a frame table (a big-endian word per frame:
+its type in the high byte — 0 scan start, 1 scan stop, 16 parameters, 17 data, 255 unused — and its offset), then JSON
+frames: `scan.start` (`pixelWidth`, `pixelHeight`, width and height in µm, direction), `ppt.param`, one `ppt.rtfd` per
+point (its channels — id, unit — and index fast / slow; each curve float32 little-endian in Base64), `scan.stop`.  A
+grid of the curves against their point number.  No example file.
+
 ---
 
 ## Bruker NanoScope (`.spm`, `.000`, `.001`…): **verified** (images), force curves **experimental**
@@ -450,8 +459,46 @@ coordinates are taken as absolute, like the scan offset; the example's offset is
 I(V) spectroscopy (`Mod. output` = tip voltage: read the same way, X in volts).
 
 **Not read:** the results of Nanosurf's own force-curve analysis (`Indentation…`,
-`SlopeOut…`, `MaxAdhesionOut…`, `SnapInOut…` groups; listed in the info as "Not shown"),
-and the newer HDF5 format `.nhf` (Nanosurf Studio software), which would need the h5py package.
+`SlopeOut…`, `MaxAdhesionOut…`, `SnapInOut…` groups; listed in the info as "Not shown").
+
+### Nanosurf EZD (`.ezd`) and PLT (`.plt`): **experimental**
+
+* `.ezd` (the older easyScan software): the layout of `.nid` files, as open-source readers describe it (Gwyddion reads
+  both in one module) — `[DataSet]`, the channel sections, `#!`, each channel's integers in turn (8, 16 or 32 bits,
+  `SaveMode Binary` only: text data refused).  Read by the `.nid` reader's own code (`NanosurfEzdReader`, a subclass),
+  so everything checked on `.nid` files holds (line 0 the bottom one; value = Min + Range × (raw + 2^bits/2)/2^bits),
+  except that the data are taken right after `#!` (as the open-source readers of `.ezd` take them; the `.nid` files
+  end their data with the file — in all nine example `.nid` files the two places agree).  No `.ezd` example file.
+* `.plt` (a text export): `#Key: value` lines (`Channel`, `Frame` — Scan forward / backward, the direction —, `Lines`,
+  `Points`, `XRange` / `YRange` / `ZRange` with units), then the values as text, the first row written taken as the top
+  one (as open-source readers take it; **not checked**).
+
+### Nanosurf Studio (`.nhf`, HDF5): **experimental** (spec only)
+
+No example file was available.  Written from the manufacturer's published readers (MIT: the `nhf_reader` of its
+utilities package and NSFopen's `nhf.py`; information only, YiSPM's own code), read with h5py; the layout is in the
+docstring of `yispm/io/nanosurf/nhf.py`.
+
+* Versions 1.1 and 2.x (`nsf_file_version_major` / `_minor`); a measurement per group (`measurement_name`): images
+  (`image_line_based`), spectroscopy (`spectroscopy`, `spectroscopy_grid` in 1.1), WaveMode NMA (its image channels;
+  the curves stored for every pixel not read).
+* Values: the integer type's range onto [`signal_calibration_min`, `_max`] in the unit in brackets of
+  `signal_calibration_unit`; in 2.x the type's extreme value is "not measured" (left out of the range: int32 from
+  −2³¹+1, unsigned up to 2ⁿ−2); in 1.1 the minimum of a signed type is taken as "not measured" (NSFopen's reading; the
+  utilities package says 1.1 has no such value).  A channel whose `signal_selected` is not its `signal_id` goes
+  through the calibration group's conversions from its stored values (linear, linear non-invertible, exponential,
+  logarithmic; `linear_interpolation` refused) — as the manufacturer's readers do: either the linear range or the
+  conversions, never both.
+* Images: line after line, **the first line at the bottom** (the utilities package turns every image upside down);
+  backward lines stored left to right (as `.nid`; **not checked**).  Frame: `rect_axis_range` [height, width],
+  `scanner_offset_x` / `_y` (the centre), `scanner_rotation` or `rect_rotation` taken in **degrees (not checked)**.
+* Spectroscopy: the curves of a segment one after the other, their lengths from the segment's block-size dataset
+  (1.1: `channel_data_offsets`, `number_of_datapoints_acquired`); approach / advance / extend segments forward, retract
+  backward, the others (wait, pause) listed and not shown.  A grid in snake order from the bottom-left corner unless
+  `signal_data_pattern` says otherwise; the curves against `Position Z` on a common axis; places from
+  `coordinates_x` / `_y` when given, else the pixels' centres in the frame.  One point: curves.
+* Spring constant and deflection sensitivity (`spm_probe_calibration_…`) in the info, for the nanomechanical tools.
+* **Example files are welcome.**
 
 ## Omicron SCALA (`.par` + `.tf0`, `.tb0`, `.cs0`…): **verified** (images, point spectra), grid spectra **spec**
 
@@ -466,7 +513,8 @@ resolution; placed in the scanner's X, Y (inside the image's frame).  **Current 
 backward current channel says "0 … 50 nA" while its raw values are those of a 0 … 5 nA range (the median current
 is then 10 × the set point); a current image of an STM scan whose median is 7 … 14 times (or a 7th … 14th of) the
 set point is scaled by that power of ten, with a note in the Info tab.  Grid spectroscopy (`.sf*`, `.sb*`: one
-map per sweep point, bottom row first) follows the format's description, not yet checked on a real file.
+map per sweep point, bottom row first) follows the format's description — the layout, scaling and orientation that
+open-source readers use too (compared 2026-12-11) —, not yet checked on a real file.
 The scan angle's sense (assumed counter-clockwise) is not verified.
 
 ## Omicron MATRIX (`*_mtrx` + `*_0001.mtrx`): **verified**
@@ -481,6 +529,43 @@ found 16 nm below the centre of the 50 nm scan as read (0.32 at a 2 px shift, 0.
 missing lines are empty (NaN), with a note.  Curves: V or Z from the Spectroscopy device's start to its end
 (both included), or a clock's period; there and back as forward / backward; the tip's place from the
 `STS_LOCATION` marks.  Opening the parameter file itself explains what to open instead.
+
+* **Current of curves**: some open-source readers multiply the current of curves and grids by `Preamp_Range_1` /
+  333 nA.  Not done here: in the examples (`Preamp_Range_1` 3.297 nA) the transfer function already spans that range
+  (factor × 2³¹ = 3.3 nA), and the I(t) curves taken at the set point give 17 pA for a 12 pA set point as read, 0.17 pA
+  with that factor.
+* **Grid spectroscopy** (spectra measured during a scan, a `….I(V)_mtrx` holding many curves): **spec only**, no
+  example file.  Read when the channel has three axes (the sweep, X, Y) whose lengths give the file's count, or one
+  sweep axis and a count that the scanner's settings explain: `Points` × `Lines`, every `Subgrid_X` × `Subgrid_Y`
+  pixels (rounded up) or every pixel — `Enable_Subgrid` says which is tried first (open-source readers note that it
+  can be false while subgrids are used) —, the backward lines (`X_Retrace`) and the down frame (`Y_Retrace`)
+  included or not; the first layout whose count is the file's wins (half the count with both retraces on: the
+  backward lines are dropped first, as open-source readers do).  Order: the lines (up from the bottom, then down from the top), each line's points
+  forward then backward, each point's sweep there and back (`yispm/io/omicron/layout.py`).  The sweep as for curves;
+  the points placed at their pixels' centres in the scan frame; the `….Z_mtrx` of the same scan as topography.  Checked
+  on a real I(V) file rewritten to hold a 30 × 30 grid (300 × 300 scan, subgrid 10, both retraces): every value
+  lands where it was measured.  A count no layout explains leaves the file read as one curve.
+
+## Omicron Vernissage flat files (`*_flat`): **experimental** (spec only)
+
+No example file was available (none in the open-source projects and datasets searched).  The layout, from the
+descriptions of open-source readers, is in the docstring of `yispm/io/omicron/flat.py`: each file holds one measurement
+with everything needed — the axes (fastest first: name, the next axis, unit, clocks, physical start and increment, there
+and back, table sets of intervals), the channel (name, transfer function as in the result files, unit), the creation
+time, the int32 values in the order measured, the places (x, y pairs), the experiment and its parameters (the result
+files' instances: `XYScanner`, `Regulator`…).
+
+* Images (axes X, Y), curves (one axis) and grid spectroscopy (axes sweep, X, Y) are read with the same order as the
+  result files (`layout.py`).  The table sets of the fastest axis give the points measured along the other axes (a
+  subgrid: start clock, stop clock — from 1, both included — and step; clocks in the second half of an axis measured
+  there and back count from its far end).  A file whose axes do not give its count of values is refused.
+* Frame: its size from the X and Y axes (points × increment), its centre and angle from the `XYScanner` parameters
+  (else from the axes).  A grid's points at their pixels' centres; the `….Z_flat` of the same scan as topography.
+* Curves: the sweep from the axis' start and increment; the way back reversed; the place from the first (x, y) pair,
+  taken as the scanner's coordinates (**not checked**: whether Vernissage writes it from the scan's centre, as the
+  result files' marks, is unknown).
+* Checked against the result-file reader: a real `*.Z_mtrx` image written as a flat file (same raw values, transfer
+  function and axes) reads identically (`tests/test_omicron_flat.py`).  **Example files are welcome.**
 
 ## RHK Technology SM4 (`.sm4`): **verified** (images, curves, grids)
 
@@ -516,6 +601,69 @@ calibrated) in V.  The first Y index is the bottom line (the wave's Y axis goes 
 read (0.64 against 0.04 mirrored).  Force curves: 2D waves (Raw, Defl, ZSnsr...) split at the note's `Indexes`
 with its `Direction` (1 approach = forward, −1 retract = backward), against the Z sensor, the force Defl ×
 SpringConstant added.  Other Igor versions (2, 3) are refused.
+
+### Asylum Research force maps (`.ardf`): **verified** on one real map
+
+YiSPM's own reader (`yispm/io/asylum/ardf.py`), from the layout described by open-source readers (Gwyddion's `ardf.c`,
+a MATLAB reader on GitHub; information only) — the blocks and their fields are in the module's docstring — and checked
+on `Real file examples/Asylum Research/ForceMap001.ARDF` (a 4 × 4 map of a Cypher, software 19.11.69; no licence stated
+by its source: kept only for the checks).
+
+* Blocks of a 16-byte head (CRC-32, size, type, a number); the tables `FTOC` (images `IMAG`, curves `VOLM`), `TTOC`
+  (notes: the binary waves' `Key: value` lines — FastScanSize, SlowScanSize, X/YOffset, ScanAngle, SpringConstant,
+  InvOLS…, read by the `.ibw` reader's parser).
+* Images (`IDEF` points, lines, title; `IBOX` of `IDAT` lines of float32): units from the title (Height m, Adhesion
+  and Force N, Young / Modulus Pa, else as the binary waves' channels).  ✔ Image line k is the curves' line k: the
+  height map equals −ZSnsr at each curve's turning point (correlation 1.000 as read; 0.70 columns flipped, −0.83 rows
+  flipped, −0.51 transposed).
+* Curves (`VDEF` points, lines and the parts' names `Ext;Ret;Away;`; `VCHN` channels; `XDEF` the values kept with each
+  curve; `VTOC` a pointer per line, 0 for a line never measured): every curve's `VSET` gives its own line and point
+  (✔ the map was measured in snake order: line 1 runs points 3, 2, 1, 0), its `VDAT` blocks the float32 values of each
+  channel with the starts of the parts (✔ 0, 1117, 2125: the Z sensor's turning point at 1117), its `XDAT` the values
+  of `XDEF` as float64 (XLVDT, YLVDT, Seconds, TriggerTime…).
+* ✔ **Line 0 is the bottom one**: XLVDT grows with the point (333 nm steps) and YLVDT with the line; rows turned here.
+  ✔ The points span the scan size from the first to the last (XLVDT 4.0024 → 5.0024 µm for FastScanSize 1 µm): the
+  frame is FastScanSize × n/(n−1) wide, its pixels centred on the points, around X/YOffset (the sensor's own zero
+  differs from the offsets: XLVDT / YLVDT are kept as per-point values, *X sensor*, *Y sensor*, with the time of each
+  curve from the first one and the trigger time).
+* The grid: the approach (Ext) and retract (Ret) on a common Z sensor axis (linear interpolation, empty outside each
+  curve's own range), the other parts (Away) left out; channels by short name (Defl, ZSnsr, Raw m; Cur A; Bias V…), the
+  force Defl × SpringConstant added; the images attached as its topography.
+
+## AFMWorkshop (`.csv` force curves: **verified**; `.zip` force maps and `.wsf` images: **experimental**)
+
+YiSPM's own readers (`yispm/io/afmworkshop/`), written from the files and the descriptions of open-source readers
+(afmformats, Gwyddion).  Example files: `Real file examples/AFMWorkshop` (afmformats' test data, MIT; see SOURCE.md).
+
+* **Force-distance curves** (`.csv`, text, CRLF): `Force-Distance Curve`, then `File Format:<TAB>3` (2018, 2020) or
+  `Software Version:<TAB>4.0.0.62` (2021), `Key:<TAB>value` lines (`Date` — "Wednesday, August 1, 2018" or "15 January
+  2021" —, `Time` — "1:06:09 PM" or "13:11:45" —, `Mode` Single / Mapping, `Point`, `X, um`, `Y, um`; version 4 also
+  `Light Lever Gain, mV/nm`, `Force Constant, nN/nm`, `Z Rate, nm/s`, `Z Retract, nm`, `Z Extend, nm`, the trigger and
+  the hold at the surface), then comma-separated columns `Extend Z-Sense(nm), Extend T-B(V), Retract Z-Sense(nm),
+  Retract T-B(V)` (or `… Force(nN)`).  Read as curves against the Z sensor (m; increasing towards the sample: the
+  nanomechanical tools find the sample's end themselves); extend = forward, retract = backward.  ✔ In all four real
+  files the retract is stored from the turning point back (its Z the extend's in reverse): it is reversed onto the
+  extend's Z (a retract with Z values of its own keeps them).  The unit of a `Key, unit` goes into the value in the
+  header kept (`Force Constant: 1.000000 nN/nm`).  The calibration — light lever gain *g* (mV/nm) and force constant
+  *k* (nN/nm = N/m) — goes to the info as *Deflection sensitivity* 1/*g* (m/V) and *Spring constant* *k*, which the
+  nanomechanical tools read, **unless it is 1**: the software writes 1 when it was not calibrated (the version 4
+  example), as afmformats also assumes; T-B then stays in volts, with a note.
+* **Force maps** (`.zip`): the software saves a map as one curve file per point (`Mode: Mapping`, `Point: n`, names like
+  "FD Curve, Mapping, Point 12, 10_31_05, 01.02.2022.csv"); a zip archive of them (afmformats' convention) opens as the
+  map.  The members `*.csv` of the archive, in any folder (`__MACOSX/` and hidden files left out); the curves sorted by
+  their point numbers, placed on the grid their X and Y make (distinct values: positions closer than a quarter of the
+  largest gap are one row or column), the top row the highest Y (**not checked**: the scanner's Y taken as upwards);
+  points never measured empty; one row or column, or positions that make no grid: a line in the order of the points.
+  All curves on a common Z axis (linear interpolation; empty outside each curve's own range).  The only example map is
+  made of one curve repeated with round positions (afmformats' authors): it checks the archive and the placing, not a
+  real map.  Detection: the first `.csv` member of the archive starts with `Force-Distance Curve` (read from the
+  archive's first bytes); other zip archives are not claimed (one whose first `.csv` lies too far in is tried and
+  refused with a message).
+* **Text images** (`.wsf`), no example file: the first line the file's name, `Key: value` lines (`Pixels in X`,
+  `Lines in Y`, `X Range` and `Y Range` in µm unless a unit is given, `Display Type` — `Z_DRIVE`, `Z_SENSE`, `Z_ERR`,
+  `L-R`, `T-B`, `T+B`, `Z_PHASE`, `Z_AMPL`, `Aux ADC 1/2` —, `Units` sometimes), an empty line, then the rows of values.
+  Without `Units`: nm for `Z_DRIVE` / `Z_SENSE`, mV for the others (as open-source readers assume).  The first row is
+  taken as the top one (**not checked**).  **Example files are welcome.**
 
 ## Anfatec SXM software (`.txt` + `.int`, `*_Matrix.dat`, `.dat`): **verified** (scans, grids), single spectra **experimental**
 
@@ -579,7 +727,6 @@ included.  No example files were available: each reader was tested on synthetic 
 | `.bii` | Burleigh BII | image | a bitmap with int16 heights; the scales after the data |
 | `.img` | Burleigh IMG v2.1 | image | version 2.1 only (detected by version and size: WSxM `.img` unaffected) |
 | `.txt`, `.bin` | Burleigh exported data | image | text or int16 binary |
-| `.ezd` | Nanosurf EZD | images | `.nid` stays with the Nanosurf NID reader |
 | `.spm` | FemtoScan SPM | images | `\*Surface file list` (the Bruker reader no longer claims it) |
 | `.txt` | FemtoScan text | image | |
 | `.gsf` | Gwyddion Simple Field | image | float32, SI units |
@@ -596,15 +743,15 @@ included.  No example files were available: each reader was tested on synthetic 
 | `.spm` | NanoSystem profilometry | image | flagged pixels without data |
 | `.spm` | Nanotop SPM | image | detected by the file size (512 + 2·columns·rows) |
 | `.nc` | GSXM NetCDF | images, or a grid for evenly spaced layers or times | classic and 64-bit-offset NetCDF |
-| `.plt` | Nanosurf PLT | image | |
-| `.ps-ppt` | Park Systems PS-PPT | grid of force curves against the point number | |
 | `.sph`, `.spp`, `.001`…, `.txt` | Shimadzu, binary and ASCII | image | |
 | `.hdr` + `.dat` | Unisoku | image | opening the `.dat` finds its `.hdr` too |
 | `.1fl`, `.tfr` | LF STM maps (a laboratory's format) | a grid against the bias (`.1fl`), an image (`.tfr`) | header fields at fixed offsets, uint16 raw counts from byte 2112; the line order and an evenly spaced bias assumed |
 | `.uds`, `.apws`, `.scplot` | UDS data files of an analysis program: data, workspace archives, plots (only their extensions listed in the program) | (layers, rows, columns): an image (one layer) or a grid against the first axis; (curves, points): curves; complex values: real and imaginary parts | the older binary `.uds` (text header up to `:HEADER_END:`, then the raw array) read without anything else; the HDF5 ones (`raw_data`, `axes/<k>` with `values`, `label`, `units`; `.apws`: `items/<n>/payload`; `.scplot`: `arrays/axes_<i>/artist_<j>`) through `h5py` (among the requirements); rows stored from the bottom up, turned top-first |
 
 Formats of that list already read by YiSPM were not added again: Veeco Nanoscope III (the Bruker
-NanoScope reader), Nanosurf NID and IGOR binary waves version 5 (`.ibw`).
+NanoScope reader), Nanosurf NID and IGOR binary waves version 5 (`.ibw`).  Three of them are lines of their vendor's
+row of *Help ▸ Supported File Formats* instead (user's wish, 2026-12-11): Nanosurf EZD and PLT (see the Nanosurf
+section) and Park Systems PS-PPT (the Park Systems section); their readers stay experimental.
 
 ## Arrays and pictures (`yispm/io/general/`)
 

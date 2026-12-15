@@ -316,6 +316,34 @@ ZOOM_MINIMUM = 2  # pixels along each side of a zoomed area
 ZOOM_SIZE_GAP = 6  # screen pixels between the corner of the area and its size written beside it
 
 
+def zoom_area_items(target) -> tuple:
+    """The marks of an area to zoom on the map ``target`` (hidden at first): a blue cross across the image (vertical
+    and horizontal lines) and the area's outline — light dashes on a dark line, seen on any colours (Zoom, Multiple
+    zoom, Centred zoom)."""
+    box = target.plot.vb
+    lines = []
+    for angle in (90, 0):
+        pen = QtGui.QPen(ZOOM_CROSS_COLOUR, 1)
+        pen.setCosmetic(True)
+        line = pg.InfiniteLine(angle=angle, movable=False, pen=pen)
+        line.setZValue(25)
+        line.hide()
+        box.addItem(line, ignoreBounds=True)
+        lines.append(line)
+    outlines = []
+    for colour, style in ((QtGui.QColor(0, 0, 0), QtCore.Qt.PenStyle.SolidLine),
+                          (QtGui.QColor(255, 255, 255), QtCore.Qt.PenStyle.DashLine)):
+        item = _AreaRect(QtCore.QRectF())
+        pen = QtGui.QPen(colour, 1.2, style)  # dark under light dashes: seen on any colours
+        pen.setCosmetic(True)
+        item.setPen(pen)
+        item.setZValue(24)
+        item.hide()
+        box.addItem(item, ignoreBounds=True)
+        outlines.append(item)
+    return (*lines, *outlines)
+
+
 class ZoomSelection(QtCore.QObject):
     """Zoom: a blue cross follows the mouse over the image; drag with the left button to draw
     the area to zoom (a dashed rectangle), release to zoom.  While dragging, the size of the area — its
@@ -355,28 +383,7 @@ class ZoomSelection(QtCore.QObject):
 
     @staticmethod
     def _make_items(target):
-        box = target.plot.vb
-        lines = []
-        for angle in (90, 0):
-            pen = QtGui.QPen(ZOOM_CROSS_COLOUR, 1)
-            pen.setCosmetic(True)
-            line = pg.InfiniteLine(angle=angle, movable=False, pen=pen)
-            line.setZValue(25)
-            line.hide()
-            box.addItem(line, ignoreBounds=True)
-            lines.append(line)
-        outlines = []
-        for colour, style in ((QtGui.QColor(0, 0, 0), QtCore.Qt.PenStyle.SolidLine),
-                              (QtGui.QColor(255, 255, 255), QtCore.Qt.PenStyle.DashLine)):
-            item = _AreaRect(QtCore.QRectF())
-            pen = QtGui.QPen(colour, 1.2, style)  # dark under light dashes: seen on any colours
-            pen.setCosmetic(True)
-            item.setPen(pen)
-            item.setZValue(24)
-            item.hide()
-            box.addItem(item, ignoreBounds=True)
-            outlines.append(item)
-        return (*lines, *outlines)
+        return zoom_area_items(target)
 
     # -- mouse -----------------------------------------------------------------
     def _view_point(self, event) -> QtCore.QPointF | None:

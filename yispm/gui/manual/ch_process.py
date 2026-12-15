@@ -87,8 +87,9 @@ On a grid window: from every map; on a line window: from its map.</li>
 <li><b>Local plane</b>: drag one or more <b>areas</b> on the image with the left mouse button (a dashed green rectangle,
 then a green one snapped to the pixels; <k>Backspace</k> removes the last one), then <b>right-click</b>: the single best
 plane through all the areas is subtracted from the whole image, in a new window "… (local plane)".  Use it on a stepped
-surface: draw the areas on <b>one terrace</b>, so that the steps do not tilt the fit.  <k>Esc</k>, Local plane again or
-another window cancels.</li>
+surface: draw the areas on <b>one terrace</b>, so that the steps do not tilt the fit.  When it starts, its image comes
+forward and the mouse pointer goes onto it, ready to draw (as for Zoom and Profile; so do Fit 2nd (local) and
+Polynomial fit (local)).  <k>Esc</k>, Local plane again or another window cancels.</li>
 <li><b>Fit 2nd (global)</b> and <b>Fit 2nd (local)</b>: the same with a <b>2nd-order surface</b>, which also removes a
 <b>bow</b> — e.g. from the pendulum-like motion of the scanner in large scans.  The areas need 6 pixels with data at
 least.</li>
@@ -579,8 +580,9 @@ rims), OK; then Mask ▸ Plane Outside the Mask: the substrate is flat, the part
                     "Process ▸ Mask ▸ Remove Mask", "Process ▸ Mask ▸ Show Mask"),
              code=("yispm/processing/masks.py", "yispm/processing/defects.py",
                    "yispm/gui/correction_tools.py (MaskEditorDialog)")),
-        page("process.zoom", "Zoom and Multiple zoom",
-             "Cut an area out of an image into a new window; the same area out of several images at once.",
+        page("process.zoom", "Zoom, Multiple, Centred and Polygon zoom",
+             "Cut an area out of an image into a new window; the same area out of several images at once; an area of "
+             "a size typed about a centre; an area in a shape (circle, ellipse, polygon, star).",
              """
 <p><m>Process ▸ Zoom</m>: a blue cross follows the mouse over the image; <b>drag the area</b> with the left button (a
 dashed rectangle; <k>Shift</k>: a square) and release — the area opens in a new window "… (zoom)": the image <b>as
@@ -591,6 +593,31 @@ On a grid window, the area's spectra open as a new grid; on a line window, as a 
 images); then drag the area on the active image — it is shown on the chosen images too, and each opens zoomed in its own
 window.  The area is the same place on every image: the same coordinates (nm) for images with lengths, otherwise the
 same place in the frame; an image the area does not reach is left out.</p>
+<p><m>Process ▸ Centred Zoom</m> (its own button, right of Zoom): an area of the <b>size typed</b> along X and along Y (a
+rectangle; at first half the image) about a <b>centre</b> — the centre of the image at first, typed, or <i>Click on the
+image</i>: a click (or a drag) on the image puts it there, a right click ends —, or the dashed area <b>dragged on the
+image</b> while the window is open (over it, the pointer shows four arrows): its centre and the window's numbers follow
+it.  A <b>side</b> of the area dragged (the pointer ↔ or ↕ over it; a corner: both its sides) reaches as far from the
+centre as the mouse, pixel by pixel — that side alone (<i>Set each side</i> chosen), or with <k>Shift</k> both sides of
+its axis, symmetric about the centre.  <i>Symmetric about the centre</i>: half
+the size on each side; <i>Set each side</i>: how far the area reaches from the centre towards −X and +X (column X, rows −
+and +), −Y and +Y.  <i>Keep square</i> (under the sizes; off at first): the size along Y follows the size along X and
+back — typed, or a side or a corner of the area dragged on the image (the opposite corner stays) — and the area takes as
+many pixels along each; off, each its own.  Only where X and Y are in one unit (images and movies, grid, QPI and gate
+imaging maps).  The area is shown on the image as it is set (the blue cross at its centre, a dashed rectangle around
+the pixels it takes), with its size in nm and in pixels; an area reaching beyond the image is cut at its edges.
+<b>OK</b> opens it as Zoom does and closes the window; <b>Apply</b> opens it and keeps the window for another area.  It
+works on the same windows as Zoom — images and movies, grid, QPI and gate imaging maps, line, gate dependent STS and
+dispersion maps —, in the units of their axes (e.g. distance and bias).</p>
+<p><m>Process ▸ Polygon Zoom</m> (in the list of the Centred zoom button): the part of the image inside a <b>shape</b> — a
+circle (radius), an ellipse (semi-axes <i>a</i>, <i>b</i>), a rectangle (width, height), a regular polygon (3 … 24
+sides: a triangle, a square, a hexagon…) or a star (3 … 24 tips, an inner radius) — about a centre (the image's at
+first, or typed), turned by an angle.  The shape is drawn on the image as it is set; <b>drag it</b> inside to move it,
+drag its <b>edge</b> to make it larger or smaller about its centre.  OK or Apply opens its bounding box in a new window
+"… (circle zoom)", the pixels outside the shape left <i>No data (blank)</i> — or made <i>Zero</i>, or the <i>Mean
+inside the shape</i> (e.g. before a 2D FFT).  On images and movies (every frame) and on the maps of grid, QPI and gate
+imaging windows (the spectra inside the shape; the others without data); not on line maps, nor on maps whose X and Y
+are not in one unit.</p>
 <how>
 <p><b>Data taken</b>: the image as displayed (every channel) and the rectangle dragged, snapped to the pixels it covers:
 columns <i>i</i><sub>0</sub> … <i>i</i><sub>0</sub> + <i>n</i><sub>x</sub> − 1, lines <i>j</i><sub>0</sub> …
@@ -601,14 +628,24 @@ columns <i>i</i><sub>0</sub> … <i>i</i><sub>0</sub> + <i>n</i><sub>x</sub> −
 so that scale bars, profiles and localization marks stay true.  Multiple zoom carries the area to another image by the
 same coordinates (images with lengths in one unit), else by the same fractions of the frame:
 <i>x</i>′ = <i>x</i>′<sub>0</sub> + (<i>x</i> − <i>x</i><sub>0</sub>) · <i>W</i>′/<i>W</i> (and alike for <i>y</i>).</p>
+<p><b>Centred zoom</b>: the area from <i>x</i><sub>c</sub> − <i>a</i><sub>−</sub> to <i>x</i><sub>c</sub> +
+<i>a</i><sub>+</sub> (symmetric: <i>a</i><sub>−</sub> = <i>a</i><sub>+</sub> = half the size) and alike along <i>y</i>;
+each edge goes to the nearest pixel edge, <i>i</i><sub>0</sub> = ⌊(<i>x</i><sub>c</sub> − <i>a</i><sub>−</sub> −
+<i>x</i><sub>0</sub>)/Δ<i>x</i> + ½⌋, so that a size of <i>n</i> pixels takes <i>n</i> pixels; then it is cut to the
+image.  With <i>Keep square</i>, each axis takes the whole number of pixels nearest to the size <i>s</i>, <i>n</i> =
+⌊<i>s</i>/Δ<i>x</i> + ½⌋, about the middle of the area — as many along X and Y wherever the square lies.</p>
+<p><b>Polygon zoom</b>: a pixel belongs to the shape when its centre lies inside it (a circle, an ellipse: (<i>u</i>/<i>a</i>)²
++ (<i>v</i>/<i>b</i>)² ≤ 1 in the shape's own axes; a polygon, a star: inside its outline); the new image is the box of
+those pixels, the others set as chosen (no data: left out of the processing).</p>
 <p><b>Result</b>: the processing bar says e.g. <i>Processed before: global plane subtracted → zoom 133×126 px at column
 119, row 124</i>.  To change the number of pixels, use [[process.geometry]] ▸ Redimension.</p>
 </how>
 <tip>The mouse wheel also zooms the view of a window — without making a new image.  Zoom (the tool) is for a new image
 of a part, e.g. to process or analyse it alone.</tip>
 """,
-             where=("Process ▸ Zoom", "Process ▸ Multiple Zoom"),
-             code=("yispm/gui/image_tools.py (ZoomSelection, zoom_mapping)", "yispm/processing/grid.py")),
+             where=("Process ▸ Zoom", "Process ▸ Multiple Zoom", "Process ▸ Centred Zoom", "Process ▸ Polygon Zoom"),
+             code=("yispm/gui/image_tools.py (ZoomSelection, zoom_mapping)", "yispm/gui/centred_zoom.py",
+                   "yispm/gui/shape_zoom.py", "yispm/processing/shapes.py", "yispm/processing/grid.py")),
         page("process.profile", "Profiles",
              "Draw lines on an image to get the values along them; edit, copy, rotate them; influence radius; several "
              "images at once.",
@@ -732,6 +769,27 @@ Cut, and a next filter can follow it.</p>
 cut over the same spot shows the image without it — e.g. a moiré or a charge density wave removed while the atomic
 lattice stays.</tip>
 <fig name="fft">A noisy hexagonal lattice and the centre of its 2D FFT (modulus, logarithmic): the six Bragg spots.</fig>
+<h3>Snap lattice</h3>
+<p><b>Snap lattice</b> (in the <i>Filter</i> list) makes a [[analysis.lattice|lattice]] of the Bragg peaks you choose.
+Click <b>Filter</b> and draw an area around two or three peaks of the lattice, of different directions, as for a filter
+(a click alone makes a small area): the peak in each area is <b>circled in a colour of its own</b>, its mirror image too,
+and marked with its <b>period in real space</b>, e.g. <i>λ = 7.188 Å</i> — the distance between the rows of atoms.  A
+<b>right-click</b> (or Filter again) makes the lattice of these peaks and draws it bottom left over the <b>image as it
+is</b> (not filtered), with the <b>rows of atoms of each peak in its colour</b> — which peak is which rows; the status
+bar gives its type, constants and rotation.  The <i>Create Window</i> under it opens the image with its lattice and
+rows: there <m>Process ▸ Lattice</m> moves it onto the atoms, its constants and rotation kept (<i>Bragg rows</i> shows
+or hides the rows).  <i>Undo Last Filter</i> removes the lattice, and a filter applied after it removes it too.  On a
+2D-FFT of an image whose X and Y are one unit.</p>
+<p>The lattice is <i>Hexagonal</i>, <i>Square</i>, <i>Rectangular</i> or <i>Centred rectangular</i> when that ideal
+lattice stays on the measured one over the <b>whole image</b> — within a tenth of the distance between neighbours at its
+corners: a lattice 1 % off is a whole period off after 100 periods; otherwise it is kept <b>as measured</b>
+(<i>Oblique</i>, its two vectors exactly) and the status bar says which type it is close to — choose that type in the
+Lattice window for the ideal lattice.  It is placed on a <b>bright site</b> (an atom) near the centre of the image.  A
+peak not of the lattice of the others (a stray spot) is left out, circled in red; an area around the mirror image of a
+peak already chosen is the same peak (its colour).</p>
+<tip>Two first-order Bragg peaks are enough; a third one (of a hexagonal lattice) or higher orders make the lattice more
+precise.  With a <i>Window on image</i>, the lattice is that of the part of the image in the window, placed near its
+centre.</tip>
 <h3>Power Spectral Density</h3>
 <p><b>Power Spectral Density</b> opens the PSD against |k| on logarithmic scales (2D: averaged over rings of |k|), with a
 <b>linear fit</b> of log PSD against log k over a range you choose — its slope is the exponent of PSD ∝ k<sup>slope</sup>
@@ -791,11 +849,26 @@ image is</p>
 (δ<i>k</i> = min(δ<i>k</i><sub>x</sub>, δ<i>k</i><sub>y</sub>); ring <i>b</i> = round(|<b>k</b>|/δ<i>k</i>)), out to the
 corners; 1D — averaged over the lines and folded onto <i>k</i> ≥ 0 (the values at ±<i>k</i> added).  The fit is the
 straight line log₁₀ PSD = <i>c</i> + slope · log₁₀ <i>k</i> fitted by least squares over the range chosen.</p>
+<p><b>Snap lattice</b>: in each area, the highest point of the modulus, refined by the same parabola, then moved to the
+lattice's <b>mean wave vector</b> in the image — the <b>q</b> for which the phase of the image's wave
+<i>z</i>·e<sup>−2πi <b>q</b>·<b>r</b></sup>, averaged over two periods, no longer changes across the image (not with a
+Window on image).  Of every two peaks of different directions, the shortest basis <b>G</b><sub>1</sub>,
+<b>G</b><sub>2</sub> of their lattice that indexes the most peaks (<b>k</b> = <i>n</i><b>G</b><sub>1</sub> +
+<i>m</i><b>G</b><sub>2</sub>, <i>n</i> and <i>m</i> whole numbers within 0.2) is fitted to all of them by least squares;
+the lattice vectors follow from</p>
+<formula>a<sub>i</sub> · G<sub>j</sub> = δ<sub>ij</sub></formula>
+<p>reduced to the two shortest.  Its centre is the highest point, nearest the centre of the image, of
+Σ<sub>k</sub> |<i>c</i><sub>k</sub>| cos(2π <b>G</b><sub>k</sub>·<b>s</b> + φ<sub>k</sub>), <i>c</i><sub>k</sub> the image
+(under a Hann window) projected on each wave of the lattice.  An ideal type is taken when its sites stay within 0.1 × the
+nearest-neighbour distance of the measured ones at the corners of the image.  The rows of atoms of a peak <b>k</b> are the
+lines <b>k</b>·(<b>r</b> − <b>r</b><sub>0</sub>) = <i>n</i>, <i>n</i> a whole number and <b>r</b><sub>0</sub> a site:
+perpendicular to <b>k</b>, 1/|<b>k</b>| apart, through the sites.</p>
 </how>
 """,
              where=("Process ▸ 2D FFT",),
-             code=("yispm/processing/fourier2d.py", "yispm/gui/fft_window.py", "yispm/gui/psd_window.py"),
-             see=("advanced.lawler-fujita", "advanced.gpa", "advanced.qpi")),
+             code=("yispm/processing/fourier2d.py", "yispm/processing/fft_lattice.py", "yispm/gui/fft_window.py",
+                   "yispm/gui/psd_window.py"),
+             see=("analysis.lattice", "advanced.lawler-fujita", "advanced.gpa", "advanced.qpi")),
         page("process.geometry", "Redimension, Mirror and Rotate",
              "Other numbers of pixels over the same frame, mirror images, and rotations by quarter turns or any "
              "angle.",

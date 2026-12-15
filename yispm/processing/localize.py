@@ -224,11 +224,13 @@ class Site:
 @dataclasses.dataclass
 class Mark:
     """Spectroscopy data found on an image: ``kind`` as :class:`Acquisition`'s, ``places`` as fractions of the image
-    from its left and bottom; ``names``: the files measured there (several: the same place measured again)."""
+    from its left and bottom; ``names``: the files measured there (several: the same place measured again);
+    ``sources``: their indices among the sites given to :func:`find_on_images`."""
 
     kind: str
     places: list[tuple[float, float]]
     names: list[str]
+    sources: list[int] = dataclasses.field(default_factory=list)
 
 
 def acquired_at(dataset: SPMData, name: str = "") -> float | None:
@@ -297,12 +299,13 @@ def find_on_images(sites: list[Site | None]) -> dict[int, list[Mark]]:
         if not showing:
             continue  # (its image was not kept, or is not among the files)
         index, _, places = _nearest(site, k, showing)
-        mark = Mark(site.acquisition.kind, places, [site.name])
+        mark = Mark(site.acquisition.kind, places, [site.name], [k])
         cx, cy = (math.floor(f / SAME_SPOT) for f in places[0])
         same = next((other for dx in (-1, 0, 1) for dy in (-1, 0, 1) for other in cells.get((index, cx + dx, cy + dy), ())
                      if _same_mark(other, mark)), None)
         if same is not None:
             same.names.append(site.name)
+            same.sources.append(k)
         else:
             found.setdefault(index, []).append(mark)
             cells.setdefault((index, cx, cy), []).append(mark)

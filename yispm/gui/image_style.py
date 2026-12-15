@@ -6,7 +6,8 @@ Y) whether it is shown, its title (or none), its numbers (or none), the numbered
 multiples of a spacing), whether the two ends are numbered, the decimals and the angle of the numbers, how many small
 ticks between the numbered ones, and the side of its ticks (outside, inside, both, none); a log10 scale of X and of
 Y; the widths of the axis lines and of the ticks, their length; the colours of the lines and ticks, numbers and
-titles; the font of the numbers, titles and texts, the size of the numbers and of the titles, bold or italic titles,
+titles, and of the background around and behind the map (user's wish: e.g. dark; the lines, numbers and titles left
+on Auto turn light on a dark background, :meth:`ImageDrawStyle.shown_colours`); the font of the numbers, titles and texts, the size of the numbers and of the titles, bold or italic titles,
 and how the unit follows the title ("X (nm)", "X [nm]", "X / nm"); the texts written on the map (Insert texts,
 the Image tool bar); and the size of the image alone (Image size, in px or cm: the window fitted to it) — kept with
 the window (:meth:`.data_windows.ImagePlot.view_state`) and shown in its copies.  The
@@ -36,7 +37,7 @@ import pyqtgraph as pg
 from PySide6 import QtCore, QtGui, QtWidgets
 
 from ..core.units import parse_quantity
-from . import portable
+from . import graph_colours, portable
 from .clipboard import HIDDEN_IN_COPIES
 from .colour_bar import TICK_LENGTH
 from .math_text import DOLLAR, math_parts, tex_html
@@ -88,6 +89,19 @@ def frame_look() -> AxisLook:
 
 def _colour(value) -> tuple[int, int, int] | None:
     return tuple(int(v) for v in value)[:3] if value is not None else None
+
+
+WHITE = (255, 255, 255)          # the program's background of maps
+LIGHT_ON_DARK = (235, 235, 235)  # the program's (Auto) lines, numbers and titles on a dark background
+
+
+def is_dark(colour) -> bool:
+    """``colour`` (r, g, b; None: the program's white) is dark — light lines and texts are read on it: its luminance
+    (as the eye weighs red, green and blue) below half."""
+    if colour is None:
+        return False
+    r, g, b = colour
+    return 0.299 * r + 0.587 * g + 0.114 * b < 128
 
 
 @dataclasses.dataclass
@@ -224,12 +238,30 @@ class ImageDrawStyle:
     line_colour: tuple[int, int, int] | None = None    # the axis lines and ticks; None: the program's (black)
     number_colour: tuple[int, int, int] | None = None  # the numbers; None: the program's
     title_colour: tuple[int, int, int] | None = None   # the titles; None: the program's
+    # around and behind the map — its margins, axes and colour bar (user's wish); None: the program's (white)
+    background: tuple[int, int, int] | None = None
     image_size: tuple[float, float, str] | None = None  # the image alone (no axes): width, height, "px" / "cm"
     contours: ContourLook = dataclasses.field(default_factory=ContourLook)  # the contour lines (Contour lines)
 
     def axis(self, side: str) -> AxisLook:
         """The look of the axis ``side`` ("bottom", "left", "top", "right")."""
         return {"bottom": self.x, "left": self.y, "top": self.top, "right": self.right}[side]
+
+    def shown_colours(self, palette: "graph_colours.GraphColours | None" = None) -> tuple[tuple[int, int, int], ...]:
+        """The colours as drawn — of the background, the axis lines and ticks, the numbers and the titles: each one's
+        own, else (Auto) the program's in ``palette`` (default: those in use, View ▸ Theme ▸ Graph Colours); with a
+        background of its own, the lines, numbers and titles on Auto contrast with it — black on a light one,
+        :data:`LIGHT_ON_DARK` on a dark one (they stay readable when only the background is changed)."""
+        palette = palette or graph_colours.current()
+        if self.background is not None:
+            background = tuple(self.background)
+            auto = LIGHT_ON_DARK if is_dark(self.background) else (0, 0, 0)
+            autos = (auto, auto, auto)
+        else:
+            background = palette.background
+            autos = (palette.lines, palette.numbers, palette.titles)
+        own = (self.line_colour, self.number_colour, self.title_colour)
+        return (background, *(tuple(o) if o is not None else a for o, a in zip(own, autos)))
 
     def look_only(self) -> "ImageDrawStyle":
         """The look without what belongs to this map — its titles, log10 scales, texts and image size —, for other
@@ -248,10 +280,11 @@ class ImageDrawStyle:
         return look
 
     def journal(self) -> None:
-        """The usual look of published figures: black, Arial, numbers 9 pt and titles 10 pt, round numbers only (not
-        the odd values of the ends), a small tick between numbered ones, ticks outside on the bottom and left axes,
-        the top and right ones plain lines framing the image (the titles, log10 scales and texts kept)."""
+        """The usual look of published figures: black on white, Arial, numbers 9 pt and titles 10 pt, round numbers
+        only (not the odd values of the ends), a small tick between numbered ones, ticks outside on the bottom and left
+        axes, the top and right ones plain lines framing the image (the titles, log10 scales and texts kept)."""
         self.line_colour = self.number_colour = self.title_colour = (0, 0, 0)
+        self.background = WHITE
         self.font_family, self.font_size, self.title_size = "Arial", 9.0, 10.0
         self.bold_titles = self.italic_titles = False
         self.line_width = self.tick_width = 1.0
@@ -309,7 +342,7 @@ class ImageDrawStyle:
         style.bold_titles, style.italic_titles = bool(values.get("bold_titles")), bool(values.get("italic_titles"))
         if values.get("unit_style") in UNIT_STYLES:
             style.unit_style = values["unit_style"]
-        for name in ("line_colour", "number_colour", "title_colour"):
+        for name in ("line_colour", "number_colour", "title_colour", "background"):
             setattr(style, name, _colour(values.get(name)))
         style.texts = [ImageText.from_dict(text) for text in values.get("texts") or [] if isinstance(text, dict)]
         style.image_size = _image_size(values.get("image_size"))
@@ -535,13 +568,15 @@ def _spin(low: float, high: float, step: float, suffix: str, tip: str, decimals:
 
 
 class _ColourChoice(QtWidgets.QWidget):
-    """A colour swatch (click it to choose a colour) and *Auto* (the program's colour: :attr:`colour` None)."""
+    """A colour swatch (click it to choose a colour) and *Auto* (the program's colour: :attr:`colour` None — shown as
+    ``auto``, default the foreground's black; :meth:`set_auto`)."""
 
     changed = QtCore.Signal()
 
-    def __init__(self, title: str, tip: str):
+    def __init__(self, title: str, tip: str, auto=None):
         super().__init__()
         self.title = title
+        self._auto = QtGui.QColor(*auto) if auto is not None else None
         self.colour: tuple[int, int, int] | None = None
         self.swatch = QtWidgets.QPushButton()
         self.swatch.setObjectName("imageColourSwatch")
@@ -560,7 +595,14 @@ class _ColourChoice(QtWidgets.QWidget):
         self.set_colour(None)
 
     def shown_colour(self) -> QtGui.QColor:
-        return QtGui.QColor(*self.colour) if self.colour else pg.mkColor(pg.getConfigOption("foreground"))
+        if self.colour:
+            return QtGui.QColor(*self.colour)
+        return QtGui.QColor(self._auto) if self._auto is not None else pg.mkColor(pg.getConfigOption("foreground"))
+
+    def set_auto(self, auto) -> None:
+        """The program's colour as it is drawn now (r, g, b; None: the foreground's), shown while on Auto."""
+        self._auto = QtGui.QColor(*auto) if auto is not None else None
+        self.set_colour(self.colour)
 
     def set_colour(self, colour, emit: bool = False) -> None:
         self.colour = _colour(colour)
@@ -591,7 +633,8 @@ class ImageDrawSettingsDialog(QtWidgets.QDialog):
       cm (as copied and saved) —, the window resized to it (an image that keeps its proportions: the height follows
       the width, and back).
     * *Lines, colours and font* — the widths of the axis lines and of the ticks, the length of the ticks; the colours
-      of the lines and ticks, of the numbers and of the titles (also the colour bar's); the font of the numbers,
+      of the background (around and behind the map), of the lines and ticks, of the numbers and of the titles (also
+      the colour bar's; on Auto: light on a dark background); the font of the numbers,
       titles and texts (and of the colour bar), the size of the numbers and of the titles, bold or italic titles, how
       the unit follows the title.
     * *Saved settings* — Journal style; the look saved in a file (Save…) and given to this map (Load…); the look of
@@ -603,14 +646,17 @@ class ImageDrawSettingsDialog(QtWidgets.QDialog):
 
     def __init__(self, style: ImageDrawStyle, titles: dict[str, str], log_possible: dict[str, bool],
                  log_note: str = "", apply=None, parent=None, units: dict[str, tuple[float, str]] | None = None,
-                 image_area: tuple[float, float] | None = None, aspect: float | None = None):
+                 image_area: tuple[float, float] | None = None, aspect: float | None = None,
+                 palette: "graph_colours.GraphColours | None" = None):
         """``titles``: the window's own title of X and Y; ``log_possible``: which directions can take a log10 scale
         (``log_note``: why none can, e.g. profiles drawn on the image); ``apply(style)`` shows a style on the map;
         ``units``: the numbers of X and Y as (factor, unit), e.g. (1e-9, "nm") — a tick spacing typed without a unit
         is in it; ``image_area``: the image's width and height on screen now (pixels); ``aspect``: its width ÷ height
-        when it keeps its proportions (the Image size's height follows its width), None when it fills its room."""
+        when it keeps its proportions (the Image size's height follows its width), None when it fills its room;
+        ``palette``: the program's colours the map shows (those of the colours on Auto; default: those in use)."""
         super().__init__(parent)
         self.setWindowTitle("Image drawn settings")
+        self.palette = palette or graph_colours.current()
         self.original = style.copy()
         self.titles = dict(titles)
         self.units = {"x": (1.0, ""), "y": (1.0, ""), **(units or {})}
@@ -665,6 +711,15 @@ class ImageDrawSettingsDialog(QtWidgets.QDialog):
         self.combo_font.currentIndexChanged.connect(self._update_font_note)
         for choice in self.colours.values():
             choice.changed.connect(self._changed)
+        self.colours["background"].changed.connect(self._show_auto_colours)
+
+    def _show_auto_colours(self, *_args) -> None:
+        """The colours on Auto shown as they are drawn: the background the program's (light or dark with the theme),
+        the lines, numbers and titles the program's — or, on a background chosen, contrasting with it."""
+        shown = ImageDrawStyle(background=self.colours["background"].colour).shown_colours(self.palette)
+        self.colours["background"].set_auto(self.palette.background)
+        for name, colour in zip(("line_colour", "number_colour", "title_colour"), shown[1:]):
+            self.colours[name].set_auto(colour)
 
     def _update_font_note(self, *_args) -> None:
         """The font chosen is not on this computer: which one is drawn in its place (:func:`.portable.font_note`)."""
@@ -883,13 +938,18 @@ class ImageDrawSettingsDialog(QtWidgets.QDialog):
         form.addRow("Tick length:", self.spin_length)
         colours = QtWidgets.QGroupBox("Colours")
         form = QtWidgets.QFormLayout(colours)
-        self.colours = {"line_colour": _ColourChoice("Colour of the axis lines and ticks",
+        self.colours = {"background": _ColourChoice("Colour of the background",
+                                                    "The colour around and behind the map: its margins, axes and "
+                                                    "colour bar (as copied; on a dark one, the lines, numbers and "
+                                                    "titles on Auto turn light)", auto=self.palette.background),
+                        "line_colour": _ColourChoice("Colour of the axis lines and ticks",
                                                      "The colour of the axis lines and ticks (and of the colour bar's "
                                                      "frame)"),
                         "number_colour": _ColourChoice("Colour of the numbers",
                                                        "The colour of the numbers (and of the colour bar's)"),
                         "title_colour": _ColourChoice("Colour of the titles",
                                                       "The colour of the titles (and of the colour bar's label)")}
+        form.addRow("Background:", self.colours["background"])
         form.addRow("Axis lines and ticks:", self.colours["line_colour"])
         form.addRow("Numbers:", self.colours["number_colour"])
         form.addRow("Titles:", self.colours["title_colour"])
@@ -967,6 +1027,7 @@ class ImageDrawSettingsDialog(QtWidgets.QDialog):
         self.spin_length.setValue(style.tick_length)
         for name, choice in self.colours.items():
             choice.set_colour(getattr(style, name))
+        self._show_auto_colours()
         index = self.combo_font.findData(style.font_family)
         if index < 0:  # (a font not on this computer: kept)
             self.combo_font.addItem(style.font_family, style.font_family)

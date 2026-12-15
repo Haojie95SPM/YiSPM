@@ -62,6 +62,8 @@ TITLE_SOURCE, TITLE_SHOWN = "yispm_en_title", "yispm_tr_title"
 PLACEHOLDER_SOURCE, PLACEHOLDER_SHOWN = "yispm_en_hint", "yispm_tr_hint"
 TABS_SOURCE, TABS_SHOWN = "yispm_en_tabs", "yispm_tr_tabs"
 WATCHED = "yispm_tr_watched"   # property: an action whose changes are followed
+KEEP = "yispm_tr_keep"         # property: a widget whose texts are data, never translated (a grid panel's tabs: the
+#                                titles of its windows — View ▸ Grid Workspace)
 _SUFFIX = re.compile(r"(\s*(?:\.\.\.|…|:))\s*$")
 _MNEMONIC = re.compile(r"&(.)")
 # Windows whose titles are data (file and window names), not texts of the program
@@ -359,6 +361,8 @@ def translate_widget(widget: QtWidgets.QWidget) -> None:
     button of Help ▸ User manual, in a language other than English).  Its actions are asked of QWidget itself: a
     window of the program may keep something else under the name ``actions``."""
     try:
+        if widget.property(KEEP):  # (its texts are data: :data:`KEEP`)
+            return
         actions = QtWidgets.QWidget.actions(widget)
         if isinstance(widget, QtWidgets.QAbstractButton):
             # (a tool button with an action — a tool bar's button — shows the action's text, translated with it)

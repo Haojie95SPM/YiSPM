@@ -75,8 +75,9 @@ Put the centre on one atom and the red and blue handles on two others: the latti
 atoms.</li>
 <li><b>Draw</b>: the sites from the centre along each vector or the <i>whole image</i>; circles
 (their diameter in % of the nearest-neighbour distance: 100 % touching), dots, lines (the net of V1 and V2, a
-hexagonal lattice's triangles; honeycomb and kagome: the bonds), the unit cell, the vectors; the colour and the width
-of the lines; <i>Show</i> hides a lattice without removing it.</li>
+hexagonal lattice's triangles; honeycomb and kagome: the bonds), the unit cell, the vectors, the <i>Bragg rows</i> (a
+lattice made by Snap lattice: see the tip below); the colour and the width of the lines; <i>Show</i> hides a lattice
+without removing it.</li>
 <li><b>Several lattices</b> on one image (<i>Add</i>; e.g. a substrate and its overlayer, a moiré), each in its
 colour; <i>Remove</i> takes the one chosen off.</li>
 </ul>
@@ -85,13 +86,20 @@ Closing the window keeps the lattices on the image, without their handles; Latti
 with the window (sessions, copies of the window — on the same frame: not on a zoom or another calibration of the
 image) and drawn in its copies and saved pictures (Edit ▸ Copy, Copy Enhanced Metafile, Save As), as its scale bar
 and texts; their handles are not.  Correcting the image's distortion with the lattice is not done (yet).</p>
+<tip>A lattice measured on the image itself: in the [[process.fft|2D FFT]] window choose <i>Snap lattice</i> and draw
+around two or three Bragg peaks — the window it opens has the lattice of those peaks, its constant and rotation
+measured, ready to be moved here onto the atoms.  Such a lattice keeps its Bragg peaks: <b>Bragg rows</b> draws the
+rows of atoms of each in the colour of its circle on the FFT (perpendicular to the peak, its period λ apart), and the
+window lists each colour with its λ; the rows follow the lattice when it is moved, resized or turned.</tip>
 <how>
 <p>With V1 = a (cos θ, sin θ) and V2 = b (cos(θ + γ), sin(θ + γ)) — b = a and γ = 60° (hexagonal, honeycomb, kagome)
 or 90° (square), γ = 90° (rectangular, centred rectangular) —, the sites are</p>
 <formula>r = C + (i + u) V1 + (j + v) V2</formula>
 <p>for the cells i, j and the sites (u, v) of a cell: (0, 0); centred rectangular also (½, ½); honeycomb (0, 0) and
 (⅓, ⅓); kagome (0, 0), (½, 0) and (0, ½).  The nearest-neighbour distance is a (hexagonal, square), a/√3
-(honeycomb), a/2 (kagome); the density is the sites of a cell over |V1 × V2|.  <b>Find</b>: the highest (lowest) data
+(honeycomb), a/2 (kagome); the density is the sites of a cell over |V1 × V2|.  <b>Bragg rows</b>: a peak kept as
+(h, k) is the wave vector <b>k</b> = h V1* + k V2* (V<sub>i</sub>* · V<sub>j</sub> = 1 if i = j, else 0), its rows the
+lines <b>k</b> · (r − C) = n for every whole n, 1/|<b>k</b>| apart.  <b>Find</b>: the highest (lowest) data
 point within the distance chosen, then a parabola through it and its two neighbours along the rows and along the
 columns gives the place of the top to a fraction of a pixel.</p>
 </how>

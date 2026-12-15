@@ -4,12 +4,13 @@
 
 :class:`CurveStyle` holds the settings of one graph:
 
-* colours (background, frame, axis titles, grid and ticks, numbers), lines / symbols / lines and symbols / bars, the
-  waterfall (each curve moved from the one before);
+* colours (background, frame, axis titles, grid and ticks, numbers; each on *Auto* at first — None: the program's,
+  View ▸ Theme ▸ Graph Colours, light or dark with the theme, :func:`shown_colour`), lines / symbols / lines and
+  symbols / bars, the waterfall (each curve moved from the one before);
 * each curve (:class:`LineStyle`): shown, colour, line style, width and opacity, straight / spline / steps, symbol
   (shape, size, hollow, on every n-th point), error bars (± a value, a percentage or another curve), the area under
   it filled, its X and Y offsets, the left or a second (right) Y axis, its name in the legend;
-* texts and arrows anywhere on the graph (:class:`Annotation`; dragged with the mouse, a click chooses one — a dashed
+* texts and arrows anywhere on the graph (:class:`Annotation`; their colour on Auto: the titles'; dragged with the mouse, a click chooses one — a dashed
   frame, left out of copies — and Delete removes it, double-click: edit, right click: remove);
 * each axis (:class:`AxisStyle`): shown parts, title (HTML: ``<i>``, ``<sub>``…), line and tick widths, tick
   length, ticks in, out or both, minor ticks, number notation, precision, text orientation; each direction
@@ -23,7 +24,9 @@ The legend of a graph can also be removed from it for a while: a click chooses i
 :func:`apply_style` gives them to a pyqtgraph graph and :func:`restyle_curves` re-applies the curve part after the
 window has drawn its curves again.  :class:`CurveDrawSettingsDialog` is the window.  A graph without settings keeps
 the program's look (nothing is changed until the user applies settings), unless a default look was saved
-(:func:`saved_default`, *Set as default for new graphs*).  Settings can be saved to and loaded from a file
+(:func:`saved_default`, *Set as default for new graphs*).  The colours follow the program's (:mod:`.graph_colours`)
+where they are on Auto: :func:`refresh_colours` dresses a graph again when they change (the theme, a copy in the light
+colours).  Settings can be saved to and loaded from a file
 (``*.yistyle``) and the *Journal style* sets the usual look of published figures.
 """
 
@@ -43,7 +46,7 @@ import pyqtgraph as pg
 from PySide6 import QtCore, QtGui, QtWidgets
 
 from ..core.units import format_quantity, parse_quantity, parse_unit, written_unit
-from . import colormaps, portable
+from . import colormaps, graph_colours, portable
 from .clipboard import HIDDEN_IN_COPIES
 from .colour_bar import end_label_room, prefixed_units, round_range, set_axis_label, title_text
 from .icons import axis_side_icon
@@ -161,7 +164,7 @@ class Annotation:
     y: float = 0.0
     x2: float = 0.0                  # an arrow: its head
     y2: float = 0.0
-    colour: tuple[int, int, int] = (0, 0, 0)
+    colour: tuple[int, int, int] | None = None  # None: Auto — the colour of the graph's titles
     size: float = 10.0               # a text: points; an arrow: the width of its line (pixels)
     head: float = 10.0               # an arrow: the length of its head (pixels)
     bold: bool = False
@@ -208,13 +211,44 @@ def _known(cls, values: dict) -> dict:
     return {key: value for key, value in (values or {}).items() if key in names}
 
 
+# The colours of a graph (CurveStyle): their part of the program's colours on Auto (:mod:`.graph_colours`), and the
+# program's colours before Auto (black on white: settings saved then with these are read as Auto)
+COLOUR_NAMES = ("background", "frame", "titles", "grid", "scales")
+COLOUR_ROLES = {"background": "background", "frame": "lines", "titles": "titles", "grid": "grid", "scales": "numbers"}
+LEGACY_COLOURS = {"background": WHITE, "frame": BLACK, "titles": BLACK, "grid": BLACK, "scales": BLACK}
+
+
+def _annotation_colour_of(values: dict, legacy: bool) -> tuple[int, int, int] | None:
+    """The colour of a saved text or arrow: its own, or None (Auto) — also the black of settings saved before Auto."""
+    colour = values.get("colour", None if not legacy else BLACK)
+    if colour is None:
+        return None
+    colour = tuple(int(v) for v in colour)[:3]
+    return None if legacy and colour == BLACK else colour
+
+
+def shown_colour(plot, style, name: str) -> tuple[int, int, int]:
+    """The colour ``name`` (:data:`COLOUR_NAMES`) of the graph ``plot`` as drawn: its own in ``style`` (Curve drawn
+    settings), else (Auto) the program's in the colours the graph shows (:func:`.graph_colours.of`)."""
+    own = getattr(style, name, None) if style is not None else None
+    return tuple(own) if own is not None else getattr(graph_colours.of(plot), COLOUR_ROLES[name])
+
+
+def annotation_colour(plot, spec) -> tuple[int, int, int]:
+    """The colour a text or an arrow is drawn in: its own, else (Auto) the graph's titles'."""
+    if spec.colour is not None:
+        return tuple(spec.colour)
+    return shown_colour(plot, getattr(plot, "curve_style", None), "titles")
+
+
 @dataclasses.dataclass
 class CurveStyle:
-    background: tuple[int, int, int] = WHITE
-    frame: tuple[int, int, int] = BLACK
-    titles: tuple[int, int, int] = BLACK
-    grid: tuple[int, int, int] = BLACK   # the grid lines and the ticks
-    scales: tuple[int, int, int] = BLACK
+    # (None: Auto — the program's colour, light or dark with the theme: :func:`shown_colour`)
+    background: tuple[int, int, int] | None = None
+    frame: tuple[int, int, int] | None = None
+    titles: tuple[int, int, int] | None = None
+    grid: tuple[int, int, int] | None = None   # the grid lines and the ticks
+    scales: tuple[int, int, int] | None = None
     lines: dict[int, LineStyle] = dataclasses.field(default_factory=dict)  # curve index -> its line
     mode: str = "lines"
     axes: dict[str, AxisStyle] = dataclasses.field(default_factory=_default_axes)
@@ -255,14 +289,21 @@ class CurveStyle:
     def to_dict(self) -> dict:
         data = dataclasses.asdict(self)
         data["lines"] = {str(k): v for k, v in data["lines"].items()}
+        data["auto_colours"] = True  # (None: Auto; saved before Auto, the colours were the program's light ones)
         return data
 
     @classmethod
     def from_dict(cls, data: dict) -> "CurveStyle":
         style = cls()
-        for name in ("background", "frame", "titles", "grid", "scales"):
-            if name in data:
+        for name in COLOUR_NAMES:
+            if data.get(name) is not None:
                 setattr(style, name, tuple(int(v) for v in data[name]))
+        # Saved before Auto: the program's colours then (black on white) are Auto now — they follow the theme
+        legacy = not data.get("auto_colours") and all(getattr(style, name) in (None, LEGACY_COLOURS[name])
+                                                      for name in COLOUR_NAMES)
+        if legacy:
+            for name in COLOUR_NAMES:
+                setattr(style, name, None)
         for name in ("mode", "margin", "text_size", "bold_titles", "font", "stack_x", "stack_y", "colour_by",
                      "colour_map", "colour_reverse", "colour_range", "colour_low", "colour_high"):
             if name in data:
@@ -293,7 +334,8 @@ class CurveStyle:
         for name, kind in (("grid_lines", GridStyle), ("legend", LegendStyle), ("label", PanelLabel)):
             if isinstance(data.get(name), dict):
                 setattr(style, name, kind(**_known(kind, data[name])))
-        style.annotations = [Annotation(**{**_known(Annotation, values), "colour": tuple(values.get("colour", BLACK))})
+        style.annotations = [Annotation(**{**_known(Annotation, values),
+                                           "colour": _annotation_colour_of(values, legacy)})
                              for values in data.get("annotations", []) if isinstance(values, dict)]
         return style
 
@@ -305,9 +347,8 @@ class CurveStyle:
         self.background, self.frame, self.titles, self.grid, self.scales = WHITE, BLACK, BLACK, BLACK, BLACK
 
     def default_colours(self) -> None:
-        default = CurveStyle()
-        self.background, self.frame, self.titles = default.background, default.frame, default.titles
-        self.grid, self.scales = default.grid, default.scales
+        """The program's colours (Auto: light or dark with the theme), the curves' own colours again."""
+        self.background = self.frame = self.titles = self.grid = self.scales = None
         self.lines = {}
 
     def journal(self) -> None:
@@ -464,16 +505,16 @@ def _apply_axis(plot: pg.PlotWidget, side: str, style: AxisStyle, curve: CurveSt
     item = plot.getPlotItem()
     axis = item.getAxis(side)
     item.showAxis(side, style.show_axis)
-    axis.setPen(pg.mkPen(curve.frame, width=style.line_width))
-    axis.setTickPen(pg.mkPen(curve.grid, width=style.tick_width))  # ticks and grid lines
-    axis.setTextPen(pg.mkPen(curve.scales))
+    axis.setPen(pg.mkPen(shown_colour(plot, curve, "frame"), width=style.line_width))
+    axis.setTickPen(pg.mkPen(shown_colour(plot, curve, "grid"), width=style.tick_width))  # ticks and grid lines
+    axis.setTextPen(pg.mkPen(shown_colour(plot, curve, "scales")))
     length = (style.tick_length if style.show_ticks else 0) * (-1 if style.ticks_in and not style.ticks_both else 1)
     axis.ticks_both = style.ticks_both and style.show_ticks
     axis.minor_ticks = max(0, int(style.minor_ticks)) if style.show_ticks else 0
     axis.setStyle(showValues=style.show_values, tickLength=length, tickFont=_font(curve, curve.text_size))
     title_size = curve.title_size if curve.title_size is not None else curve.text_size + 1
     title_pt = portable.figure_pt(title_size)  # (as large on macOS as elsewhere: .portable)
-    label_style = {**axis.labelStyle, "color": _hex(curve.titles), "font-size": f"{title_pt}pt",
+    label_style = {**axis.labelStyle, "color": _hex(shown_colour(plot, curve, "titles")), "font-size": f"{title_pt}pt",
                    "font-weight": "bold" if curve.bold_titles else "normal"}
     if curve.font:
         label_style["font-family"] = curve.font
@@ -590,7 +631,7 @@ def _zero_markers(plot: pg.PlotWidget, style: CurveStyle) -> None:
     markers = getattr(plot, "_zero_markers", None)
     if markers is None:
         markers = plot._zero_markers = [pg.InfiniteLine(pos=0, angle=90), pg.InfiniteLine(pos=0, angle=0)]
-    pen = pg.mkPen(style.frame, width=1, style=QtCore.Qt.PenStyle.DashLine)
+    pen = pg.mkPen(shown_colour(plot, style, "frame"), width=1, style=QtCore.Qt.PenStyle.DashLine)
     for direction, marker in zip(("x", "y"), markers):
         shown = style.zero_markers[direction] and not style.scale[direction].log
         if shown and marker.scene() is None:
@@ -602,7 +643,7 @@ def _zero_markers(plot: pg.PlotWidget, style: CurveStyle) -> None:
 def _apply_grid(plot: pg.PlotWidget, style: CurveStyle) -> None:
     """The grid lines: shown or not, their colour, line style, width and opacity, also at the minor ticks."""
     grid = style.grid_lines
-    look = {"colour": style.grid, "width": grid.width, "opacity": grid.opacity, "minor": grid.minor,
+    look = {"colour": shown_colour(plot, style, "grid"), "width": grid.width, "opacity": grid.opacity, "minor": grid.minor,
             "style": LINE_STYLES.get(grid.style, QtCore.Qt.PenStyle.SolidLine)}
     for side in SIDES:
         axis = plot.getPlotItem().getAxis(side)
@@ -651,14 +692,14 @@ def _apply_legend(plot: pg.PlotWidget, style: CurveStyle) -> None:
     if spec.show is not None:  # (else as the window shows it; removed from the graph with Delete: still hidden)
         set_legend_shown(legend, spec.show)
     _keep_drags(legend)
-    legend.setPen(pg.mkPen(style.frame) if spec.frame else None)
-    legend.setBrush(pg.mkBrush(*style.background, 220) if spec.background else None)
+    legend.setPen(pg.mkPen(shown_colour(plot, style, "frame")) if spec.frame else None)
+    legend.setBrush(pg.mkBrush(*shown_colour(plot, style, "background"), 220) if spec.background else None)
     if spec.columns != getattr(legend, "columnCount", 1):
         legend.setColumnCount(max(1, spec.columns))
     size = spec.size if spec.size is not None else style.text_size
     _order_legend(legend, item.listDataItems(), spec.order)
     legend.setLabelTextSize(f"{portable.figure_pt(size)}pt")
-    legend.setLabelTextColor(QtGui.QColor(*style.scales))
+    legend.setLabelTextColor(QtGui.QColor(*shown_colour(plot, style, "scales")))
     names = {id(data_item): (style.lines.get(k, LineStyle()).name or getattr(data_item, "_window_name", None)
                              or data_item.name()) for k, data_item in enumerate(item.listDataItems())}
     for sample, label in legend.items:
@@ -1033,7 +1074,7 @@ def _apply_label(plot: pg.PlotWidget, style: CurveStyle) -> None:
     font = _font(style, spec.size)
     font.setBold(spec.bold)
     label.setFont(font)
-    label.setDefaultTextColor(QtGui.QColor(*style.titles))
+    label.setDefaultTextColor(QtGui.QColor(*shown_colour(plot, style, "titles")))
     label.setHtml(math_html(spec.text))
     label.position = position
     label.place()
@@ -1290,7 +1331,7 @@ class _TextAnnotation(_Choosable, pg.TextItem):
     right click: edit or remove."""
 
     def __init__(self, plot: pg.PlotWidget, index: int, spec: Annotation, style: CurveStyle):
-        super().__init__(anchor=(0, 0), color=QtGui.QColor(*spec.colour))
+        super().__init__(anchor=(0, 0), color=QtGui.QColor(*annotation_colour(plot, spec)))
         self.plot, self.index, self.spec = plot, index, spec
         font = _font(style, max(1, round(spec.size)))
         font.setBold(spec.bold)
@@ -1407,7 +1448,7 @@ class _ArrowAnnotation(_Choosable, pg.GraphicsObject):
         self._place_frame()
 
     def paint(self, painter, *_args):
-        colour = QtGui.QColor(*self.spec.colour)
+        colour = QtGui.QColor(*annotation_colour(self.plot, self.spec))
         tail, head = self._ends()
         polygon = self._head()
         pen = QtGui.QPen(colour, self.spec.size)
@@ -1835,7 +1876,7 @@ def apply_style(plot: pg.PlotWidget, style: CurveStyle, resize: bool = True) -> 
     plot.curve_style = style.copy()
     style = plot.curve_style
     item = plot.getPlotItem()
-    plot.setBackground(QtGui.QColor(*style.background))
+    plot.setBackground(QtGui.QColor(*shown_colour(plot, style, "background")))
     item.setLogMode(x=style.scale["x"].log, y=style.scale["y"].log)
     for side in SIDES:
         _apply_axis(plot, side, style.axes[side], style)
@@ -1849,6 +1890,32 @@ def apply_style(plot: pg.PlotWidget, style: CurveStyle, resize: bool = True) -> 
     restyle_curves(plot, full=True)
     if resize and style.size_cm:
         set_graph_size(plot, *style.size_cm, part=style.size_part)
+
+
+def refresh_colours(plot) -> bool:
+    """The colours of the graph ``plot`` again, in those it shows now (:func:`.graph_colours.of`: the theme changed,
+    or it is being copied in the light colours) — its own where set, the program's on Auto: background, axes,
+    titles, numbers, grid, zero markers, legend, panel label, texts and arrows.  A graph without settings: its zero
+    markers (the rest, the program's, :func:`.graph_colours.apply` does).  True for a graph with settings."""
+    if not isinstance(plot, pg.PlotWidget) or plot.getPlotItem() is None:  # (closed by pyqtgraph: no plot)
+        return False
+    style: CurveStyle | None = getattr(plot, "curve_style", None)
+    if style is None:
+        if getattr(plot, "_zero_markers", None) is not None:
+            _zero_markers(plot, default_style(plot))
+        return False
+    plot.setBackground(QtGui.QColor(*shown_colour(plot, style, "background")))
+    for side in SIDES:
+        _apply_axis(plot, side, style.axes[side], style)
+    _apply_grid(plot, style)
+    _apply_label(plot, style)
+    _zero_markers(plot, style)
+    _apply_legend(plot, style)
+    _apply_annotations(plot, style)
+    return True
+
+
+graph_colours.set_curve_styler(refresh_colours)
 
 
 def line_style_from_pen(pen: QtGui.QPen) -> LineStyle:
@@ -2017,25 +2084,47 @@ def pasted_style(look: CopiedLook, plot: pg.PlotWidget) -> CurveStyle:
 
 # --------------------------------------------------------------------- dialog
 class _Swatch(QtWidgets.QPushButton):
-    """A colour button (click it to choose another colour)."""
+    """A colour button (click it to choose another colour).  With ``auto`` (the colour drawn while on Auto) its colour
+    can be None — Auto, the program's —, and its :attr:`auto_button` (*Auto*) puts it back there."""
 
     changed = QtCore.Signal()
 
-    def __init__(self, title: str):
+    def __init__(self, title: str, auto=None):
         super().__init__()
         self.setObjectName("swatch")
         self.setFixedSize(46, 20)
         self.title = title
-        self.colour = BLACK
+        self.auto_colour = tuple(auto) if auto is not None else None
+        self.auto_button: QtWidgets.QToolButton | None = None
+        if self.auto_colour is not None:
+            self.auto_button = QtWidgets.QToolButton()
+            self.auto_button.setText("Auto")
+            self.auto_button.setToolTip("The program's colour (light or dark with the theme: View ▸ Theme ▸ Graph "
+                                        "Colours)")
+            self.auto_button.clicked.connect(self._auto_clicked)
+        self.colour = None if self.auto_colour is not None else BLACK
         self.clicked.connect(self._choose)
+        self.set_colour(self.colour)
+
+    def shown(self) -> tuple[int, int, int]:
+        """The colour drawn: its own, else the program's (Auto)."""
+        return self.colour if self.colour is not None else (self.auto_colour or BLACK)
 
     def set_colour(self, colour) -> None:
-        self.colour = tuple(int(v) for v in colour)
-        self.setStyleSheet(f"QPushButton#swatch {{ background-color: rgb{self.colour}; "
+        self.colour = tuple(int(v) for v in colour)[:3] if colour is not None else None
+        if self.colour is None and self.auto_colour is None:
+            self.colour = BLACK
+        self.setStyleSheet(f"QPushButton#swatch {{ background-color: rgb{self.shown()}; "
                            "border: 1px solid #8a8a8a; border-radius: 3px; }")
+        if self.auto_button is not None:
+            self.auto_button.setEnabled(self.colour is not None)
+
+    def _auto_clicked(self) -> None:
+        self.set_colour(None)
+        self.changed.emit()
 
     def _choose(self) -> None:
-        dialog = colour_dialog(QtGui.QColor(*self.colour), self.window(), self.title)
+        dialog = colour_dialog(QtGui.QColor(*self.shown()), self.window(), self.title)
         if dialog.exec() == QtWidgets.QDialog.DialogCode.Accepted:
             chosen = dialog.selectedColor()
             self.set_colour((chosen.red(), chosen.green(), chosen.blue()))
@@ -2207,14 +2296,16 @@ class CurveDrawSettingsDialog(QtWidgets.QDialog):
                  default: CurveStyle | None = None, units: dict[str, str] | None = None,
                  graph_size: tuple[float, float] | None = None, titles: dict[str, str] | None = None,
                  curve_units: list[str | None] | None = None, shown_units: dict[str, str] | None = None,
-                 box_size: tuple[float, float] | None = None):
+                 box_size: tuple[float, float] | None = None, palette: graph_colours.GraphColours | None = None):
         """``units``: the SI unit of each direction's values ("x", "y", "y2"); ``shown_units``: the unit the graph writes
         them in now (:func:`axis_shown_units`, e.g. "nS") — the scale, the offsets and the error values are written and
         typed in it (a number alone: in it; else with its own unit, e.g. "500 pS").  ``graph_size``, ``box_size``: the
-        size of the whole graph and of its plot box now (cm)."""
+        size of the whole graph and of its plot box now (cm); ``palette``: the program's colours the graph shows (what
+        the colours on Auto are drawn in; default: those in use)."""
         super().__init__(parent)
         self.setWindowTitle("Curve drawn settings")
         self.style_ = style.copy()
+        self.palette = palette or graph_colours.current()
         self.default = (default or CurveStyle()).copy()  # what "Default" shows
         self.curves = curves
         self.view_range = view_range or {"x": (0.0, 1.0), "y": (0.0, 1.0)}
@@ -2282,17 +2373,20 @@ class CurveDrawSettingsDialog(QtWidgets.QDialog):
                                            ("titles", "Axis titles:"), ("grid", "Grid && ticks:"),
                                            ("scales", "Scales:"))):
             grid.addWidget(QtWidgets.QLabel(text.replace("&&", "&")), row, 0)
-            self.swatches[key] = _Swatch(f"{text.rstrip(':').replace('&&', '&')} colour")
+            self.swatches[key] = _Swatch(f"{text.rstrip(':').replace('&&', '&')} colour",
+                                         auto=getattr(self.palette, COLOUR_ROLES[key]))
             grid.addWidget(self.swatches[key], row, 1)
+            grid.addWidget(self.swatches[key].auto_button, row, 2)
         print_button = QtWidgets.QPushButton("Print colours")
         print_button.setToolTip("Black on white, for printing")
         default_button = QtWidgets.QPushButton("Default colours")
-        default_button.setToolTip("The program's colours (also the curves' own colours)")
+        default_button.setToolTip("The program's colours — every colour on Auto, light or dark with the theme (also the "
+                                  "curves' own colours)")
         print_button.clicked.connect(lambda: self._colour_preset("print"))
         default_button.clicked.connect(lambda: self._colour_preset("default"))
-        grid.addWidget(print_button, 0, 2)
-        grid.addWidget(default_button, 1, 2)
-        grid.setColumnStretch(3, 1)
+        grid.addWidget(print_button, 0, 3)
+        grid.addWidget(default_button, 1, 3)
+        grid.setColumnStretch(4, 1)
         layout.addWidget(colours)
         general = QtWidgets.QGroupBox("General settings")
         self.radio_mode = _radios(general, MODES)
@@ -2826,15 +2920,21 @@ class CurveDrawSettingsDialog(QtWidgets.QDialog):
             edit.setPlaceholderText("0")
             edit.setToolTip(f"In the unit of the {direction.upper()} axis" +
                             (f" ({self.units[direction]})" if self.units[direction] else ""))
-        self.swatch_annotation = _Swatch("Colour of the text or arrow")
+        self.swatch_annotation = _Swatch("Colour of the text or arrow", auto=self.palette.titles)
         self.spin_annotation_size = _spin(1.0, 72.0, 1.0, 1)
         self.spin_annotation_size.setToolTip("A text: its size in points; an arrow: the width of its line in pixels")
         self.spin_annotation_head = _spin(0.0, 60.0, 1.0, 1, " px")
         self.chk_annotation_bold = QtWidgets.QCheckBox("Bold")
+        colour_box = QtWidgets.QWidget()  # (the swatch and its Auto: the graph titles' colour)
+        colour_row = QtWidgets.QHBoxLayout(colour_box)
+        colour_row.setContentsMargins(0, 0, 0, 0)
+        colour_row.addWidget(self.swatch_annotation)
+        colour_row.addWidget(self.swatch_annotation.auto_button)
+        colour_row.addStretch(1)
         rows = (("Text:", self.edit_annotation_text), ("", self.annotation_letters),
                 ("X (text: its left; arrow: its tail):", self.edit_ann_x),
                 ("Y (text: its top):", self.edit_ann_y), ("Arrow head X:", self.edit_ann_x2),
-                ("Arrow head Y:", self.edit_ann_y2), ("Colour:", self.swatch_annotation),
+                ("Arrow head Y:", self.edit_ann_y2), ("Colour:", colour_box),
                 ("Size / line width:", self.spin_annotation_size), ("Head length:", self.spin_annotation_head),
                 ("", self.chk_annotation_bold))
         for row, (text, widget) in enumerate(rows):

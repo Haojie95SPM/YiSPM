@@ -902,6 +902,51 @@ def multiple_zoom_icon() -> QtGui.QIcon:
     return QtGui.QIcon(pixmap)
 
 
+def centred_zoom_icon() -> QtGui.QIcon:
+    """Image ▸ Centred zoom: a dashed area (a rectangle, its size typed) with a red cross at its centre, and the
+    magnifying glass of Zoom at its lower right."""
+    pixmap, painter = _canvas()
+    area = QtCore.QRectF(2.5, 5.5, 23.0, 16.0)
+    painter.setBrush(QtGui.QColor(255, 236, 150))
+    painter.setPen(QtGui.QPen(QtGui.QColor(120, 95, 0), 2.2))
+    painter.drawRect(area)
+    painter.setBrush(QtCore.Qt.BrushStyle.NoBrush)
+    painter.setPen(QtGui.QPen(QtGui.QColor(250, 220, 0), 1.4, QtCore.Qt.PenStyle.DashLine))
+    painter.drawRect(area)
+    centre = area.center()
+    painter.setPen(QtGui.QPen(QtGui.QColor(215, 30, 30), 2.2, QtCore.Qt.PenStyle.SolidLine,
+                              QtCore.Qt.PenCapStyle.RoundCap))
+    for dx, dy in ((5.5, 0.0), (0.0, 5.5)):
+        painter.drawLine(QtCore.QPointF(centre.x() - dx, centre.y() - dy),
+                         QtCore.QPointF(centre.x() + dx, centre.y() + dy))
+    _draw_magnifier(painter, 21.5, 21.5, 4.6)
+    painter.end()
+    return QtGui.QIcon(pixmap)
+
+
+def polygon_zoom_icon() -> QtGui.QIcon:
+    """Image ▸ Polygon zoom: a dashed hexagon (an area of any shape) with a red cross at its centre, and the
+    magnifying glass of Zoom at its lower right."""
+    pixmap, painter = _canvas()
+    centre = QtCore.QPointF(13.0, 13.0)
+    hexagon = QtGui.QPolygonF([centre + QtCore.QPointF(11.0 * math.cos(math.radians(60 * k)),
+                                                       11.0 * math.sin(math.radians(60 * k))) for k in range(6)])
+    painter.setBrush(QtGui.QColor(255, 236, 150))
+    painter.setPen(QtGui.QPen(QtGui.QColor(120, 95, 0), 2.2))
+    painter.drawPolygon(hexagon)
+    painter.setBrush(QtCore.Qt.BrushStyle.NoBrush)
+    painter.setPen(QtGui.QPen(QtGui.QColor(250, 220, 0), 1.4, QtCore.Qt.PenStyle.DashLine))
+    painter.drawPolygon(hexagon)
+    painter.setPen(QtGui.QPen(QtGui.QColor(215, 30, 30), 2.2, QtCore.Qt.PenStyle.SolidLine,
+                              QtCore.Qt.PenCapStyle.RoundCap))
+    for dx, dy in ((4.5, 0.0), (0.0, 4.5)):
+        painter.drawLine(QtCore.QPointF(centre.x() - dx, centre.y() - dy),
+                         QtCore.QPointF(centre.x() + dx, centre.y() + dy))
+    _draw_magnifier(painter, 22.5, 22.5, 4.6)
+    painter.end()
+    return QtGui.QIcon(pixmap)
+
+
 def _draw_profile_frame(painter: QtGui.QPainter, rect: QtCore.QRectF) -> None:
     """A small graph (white, dark red frame) with a green profile and its axes."""
     painter.setPen(QtGui.QPen(QtGui.QColor(150, 30, 20), 1.6))
@@ -1561,6 +1606,17 @@ def window_layout_icon(kind: str) -> QtGui.QIcon:
         rects = [QtCore.QRectF(2, 2, 13, 28), QtCore.QRectF(17, 2, 13, 28)]
     for rect in rects:
         _draw_small_window(painter, rect)
+    painter.end()
+    return QtGui.QIcon(pixmap)
+
+
+def grid_layout_icon(boxes: list[tuple[float, float, float, float]]) -> QtGui.QIcon:
+    """View ▸ Grid Workspace ▸ Edit, a ready-made layout: its panels — each box (x, y, width, height) as fractions of
+    the workspace — drawn as small windows."""
+    pixmap, painter = _canvas()
+    for x, y, width, height in boxes:
+        _draw_small_window(painter, QtCore.QRectF(2 + 28 * x + 0.75, 2 + 28 * y + 0.75, 28 * width - 1.5,
+                                                  28 * height - 1.5))
     painter.end()
     return QtGui.QIcon(pixmap)
 

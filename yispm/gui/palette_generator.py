@@ -1,7 +1,7 @@
 # YiSPM — Copyright © 2026 Haojie Guo. Licensed under the GNU GPL v3 or later: see the LICENSE file.
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Advanced process ▸ Color palette generator: colour palettes made from a picture of a colour bar or from a colour map
-of Matplotlib, saved for this program or in other palette formats.
+"""Advanced process ▸ Miscellaneous ▸ Color palette generator: colour palettes made from a picture of a colour bar or
+from a colour map of Matplotlib, saved for this program or in other palette formats.
 
 :class:`PaletteGeneratorDialog` — one window per source, not tied to the windows of the workspace:
 

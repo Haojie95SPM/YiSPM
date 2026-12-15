@@ -68,6 +68,16 @@ one, else to `%APPDATA%\YiSPM\palettes` (filled with the program's own colour ma
 (in a copy of the repository, the palettes you save there appear as new files); when that folder cannot be written,
 it uses the `palettes` folder in the user's application data, as the `.exe` does.
 
+**Without Python (macOS).** Each release on GitHub ([Releases](https://github.com/Haojie95SPM/YiSPM/releases)) has
+the application `YiSPM.app` in a disk image: `YiSPM-x.y-macOS-arm64.dmg` for Macs with Apple silicon (M1 and later),
+`YiSPM-x.y-macOS-x86_64.dmg` for Intel Macs.  Open the disk image and drag YiSPM onto the Applications folder next to
+it.  Unless the release was signed with an Apple Developer ID and notarized, macOS refuses it the first time ("Apple
+could not verify…"): open *System Settings ▸ Privacy & Security* and click *Open Anyway* under the message about
+YiSPM (once; or in the Terminal: `xattr -dr com.apple.quarantine /Applications/YiSPM.app`).  The application starts
+at once (nothing to unpack); its colour maps go to `~/Library/Application Support/YiSPM/palettes`, never into the
+application (which is signed: changing it would break its signature).  *Open With ▸ YiSPM* in the Finder opens files
+in it.
+
 **Opening files.** Besides *File ▸ Open* and the data browser, files can be **dragged onto the program's window**
 (several at once; a folder dragged there is shown in the data browser), **opened with the program** from the file
 manager (*Open with ▸ YiSPM*, or a double click on a file of a type associated with `YiSPM.exe`), or named on the
@@ -216,7 +226,10 @@ for dataset in load_file("path/to/SI1CIT01.CIT"):
     left out, as are WSxM curves (their place is given only from the centre of a
     scan frame the file does not give) and movies.  Several data measured at the
     same place of an image are one mark; all the files are listed in the tooltip
-    of the image.  Every file shown is read for it, in the background (2 at a time,
+    of the image.  The marks of the **files selected** in the list (or by clicking
+    their previews) are drawn in **magenta**, over the cyan ones (a mark of several
+    files: when one of them is selected; `preview.MARK_SELECTED`, `Mark.sources`).
+    Every file shown is read for it, in the background (2 at a time,
     beside the previews; OneDrive downloads the files kept online only); the status
     line counts the files read and the data found, and the marks appear as the
     files are read.  *Stop* also stops it.
@@ -233,6 +246,50 @@ for dataset in load_file("path/to/SI1CIT01.CIT"):
   — rows for Horizontally, columns for Vertically).  Minimized windows stay
   minimized, a maximized one is tiled too.  Then *Close active window*,
   *Close all data windows* (the data browsers stay) and the list of windows.
+* **View ▸ Grid Workspace** (user's wish; `grid_workspace.py`): the workspace divided into a **grid of panels**, each
+  window (data windows and data browsers) fixed in one, to compare windows side by side.  *On*: the windows open put
+  in the panels — the grid of the last time, else one made for them as *Tile Vertically* would (`tile_counts`, shared
+  with the Window menu; 2 panels at least, `AUTO_PANELS` at most) —, one per panel while there are panels left, the
+  others stacked; then fixed: their edges no longer resize them (Qt's `MSWindowsFixedSizeDialogHint`, which a
+  `QMdiSubWindow` reads as "not resizable"; their title bars still move them), the scroll bars off, the panels
+  following the workspace's size.  A window dragged by its **title bar** onto another panel goes there (the panel lit
+  up meanwhile; the window shown there takes its place when that would be left empty), else back.  A window opened
+  later goes to the first empty panel, else **beside** the data window used last, not over it: into the panel of the
+  window used before it (`_target_panel` — a profile's or a zoom's image stays in view).  Several windows in a panel are
+  stacked with a **tab** for each above them (`PanelTabs`: click — to the front —, × — closed; their texts, window
+  titles, never translated: `language.KEEP`); a panel shows the window of it used last (the workspace's activation
+  history).  Maximized: the whole workspace until restored; minimized: its panel left to the others.  *Off*: free
+  again, each window back where it was before *On* (`BEFORE` property; one opened since stays).  *Cascade* and the
+  tilings turn the grid off.  *Edit...* (`GridEditDialog`, turning the grid on if it was off): the grid drawn over the
+  workspace (`EditOverlay`: the panels numbered, their windows' names on cards, the lines between them with grips —
+  one per part between crossings) — drag a line (the windows follow at once; `MIN_PANEL` px kept), drag a card onto
+  another panel, click a panel to choose it (Ctrl: several; right click: the tools' menu); its window: ready-made
+  layouts (`PRESETS`, pictures from `icons.grid_layout_icon`), *Rows* / *Columns* (added at the end or the last
+  removed, the other panels kept), *Split Side by Side* / *Split Top and Bottom* (one window of a stack goes to the new
+  panel), *Merge Panels* (the rectangle around them, grown until no panel lies partly in it), *Remove Panel* (the panel
+  beside it along a whole side takes its place and its windows; none — a pinwheel —: disabled; also the **Delete** key —
+  `portable.delete_keys`: on a Mac the key marked delete — on the workspace, where the overlay takes the key by
+  accepting its ShortcutOverride, so that the main window's Delete — texts, profiles — does not fire, and in the window,
+  a `QShortcut`), *Even Sizes*; OK keeps the grid, Cancel puts the grid and the windows back (off again if it was off).
+  **Show only the data plots** (user's wish: a tick of the menu — ticked with the grid off, it turns the grid on — and
+  of Edit's window, kept together through `GridWorkspace.changed`; `PLOTS_ONLY_KEY`): each data window its data plot
+  alone, filling its panel — `DataWindow.main_plot_widget`: the
+  map (a grid's, line's, QPI's, gate window's: not their spectra, cuts or 3D views), else the first graph; an image's
+  `view_stack` (2D or 3D), a grid's maps side by side in its expanded mode, the 3D window's view —, shown without
+  changing anything inside the window (its splitters, side panels, what it shows and hides, its saved settings): the
+  frame's own layout disabled, the window made just large enough for its plot to have the size of the frame's inside
+  (`fit_plot`: a few rounds, each from how much the plot changed with the window — a splitter's other panes take their
+  share), moved so that the plot lies there and masked to it (Qt's mask called through `QWidget`: an image window's
+  `mask` is its Process ▸ Mask); the plot watched (moved or resized by its window: fitted again).  Unticked, Off or
+  Cancel: the window laid out by its frame again, unmasked, on the tab it showed.  How: `GridLayout` (no Qt) holds the
+  columns' widths and the rows' heights (fractions) and the panels, rectangles of whole cells covering every cell once
+  (`is_valid`), each with an id; a line that no longer separates two panels is removed (`simplify`); splitting a panel
+  one cell wide adds a line through its middle, which the panels it crosses then span.  A window keeps its panel's id
+  in a property (`PANEL`): nothing to clean when it closes, and *Off* then *On* puts it back.  `GridWorkspace.sync`
+  (deferred, after every window opened, closed, moved, resized, activated or renamed and every resize of the
+  workspace) gives each new window a panel and places every window — idempotent: a window in place is not touched.
+  Kept in the settings (`view/grid_layout` as JSON, `view/grid_workspace`: on again at the next start) and in sessions
+  saved while it is on (`grid_workspace`: the grid, each window's panel, Show only the data plots).
 * **Data windows**
   * Closing a window brings back the window used before it (e.g. closing a
     zoom, FFT or merged window shows again the curve window it came from).
@@ -247,8 +304,9 @@ for dataset in load_file("path/to/SI1CIT01.CIT"):
     tools that do not fit in the window's width go to the **rows below** — whole
     groups on each row, as many rows as needed (a tool added later pushes the
     others down), fewer again when the window is widened: always for the *Curve*
-    tool bar, and for the *Image* tool bar with `View ▸ Full image toolbar` (kept
-    for the next start; without it, its last tools hide behind a » button).
+    tool bar, and for the *Image* tool bar with `View ▸ Full image toolbar` (ticked
+    at the first start on a computer — written to the settings then, user's wish —,
+    kept for the next start; without it, its last tools hide behind a » button).
     `View ▸ Icon Size` sets the icons of both tool bars Extra small (16 px), Small
     (20 px), Medium (24 px, at first), Large (32 px) or Extra large (40 px), kept
     for the next start; the rows are laid out again at once (fewer with small
@@ -293,14 +351,48 @@ for dataset in load_file("path/to/SI1CIT01.CIT"):
     The **program font** — its family and size, or the system's — is chosen in
     `File ▸ Settings ▸ General Settings` (every window at once; plots keep
     their own fonts).
-    `View ▸ Theme`: Auto (as the system, following it — at first), Light,
+    `View ▸ Theme`: Auto (as the system, following it), Light (at the first start
+    on a computer — `theme.DEFAULT_THEME`, written to the settings then, user's wish),
     Dark, Light / Dark Schedule (asks a schedule: the time the light theme
     starts and the time the dark one starts, e.g. 07:00 and 19:00, each until
     the other — over midnight too —, followed while the program runs; chosen
     again, it asks again) or Custom design, kept for the next start: the windows,
-    menus, tool bars and dialogs (Qt's own colour scheme); the graphs and maps keep
-    their white figures, the manual its white page; texts coloured for a light page
-    (grey hints, dark red warnings…) are lightened on a dark one.
+    menus, tool bars and dialogs (Qt's own colour scheme); the manual keeps its white
+    page; texts coloured for a light page (grey hints, dark red warnings…) are
+    lightened on a dark one.  The **graphs and maps follow** with colours of their own
+    (user's wish; `graph_colours.py`): **`View ▸ Theme ▸ Graph Colours`** — the
+    program's colours of graphs and maps (background, axis lines and ticks, numbers,
+    titles, grid lines), one set for the light theme (white, black: as always) and one
+    for the dark theme (dark grey 32, 33, 36; light greys), each chosen with a click
+    (*Default colours*); *Dark graphs and maps with the dark theme* (on at first; off:
+    the light set with every theme — the dark theme is the scheme's: Auto with a dark
+    system, the schedule's dark hours, a dark custom design); *Copies and saved
+    pictures in the light colours* (on at first: Edit ▸ Copy…, Save As, Batch export
+    give white figures whatever the theme; off: as shown).  The open graphs follow each
+    change (Cancel puts them back; OK keeps the choice for the next start).  What
+    follows is what the program colours itself (Auto): the colours chosen in Curve
+    drawn settings and Image drawn settings stay as chosen; the data's curves keep
+    their colours.  How: every pyqtgraph view is taken in as it is shown the first time
+    (an application event filter on Polish, `Watcher`: none of the places that make
+    graphs changed); `theme.ThemeAdapter.refresh` (every change of the scheme)
+    calls `graph_colours.refresh`, which gives every view the colours in use
+    (`apply`) and makes them pyqtgraph's defaults (for axes, labels, legends made
+    later).  A map dresses itself (`ImagePlot.apply_graph_colours`: background, axes,
+    colour bar, Auto resolved by `ImageDrawStyle.shown_colours(palette)`); a graph with
+    Curve drawn settings too (`curve_style.refresh_colours`, through
+    `set_curve_styler`; its colours resolved by `shown_colour(plot, style, name)`);
+    another view gets them where it has one of the program's colours of either set —
+    its background, its axes' lines, ticks, numbers and titles, its titles, its
+    legends' names (a colour given on purpose, e.g. an axis in a curve's colour or a
+    purple hint, stays).  The program's own black marks on graphs — the mean curve,
+    the waterfall's selected spectrum, the lines of Measure two points, the zero
+    lines of fit residuals and the GPA histogram, the peak analyser's preview, the
+    line-jumps deviation curve, the moiré twist line — are marked with
+    `graph_colours.ink` and take the lines' colour.  Copies: `clipboard.export_look`
+    (every copy and save) gives the view the copies' colours meanwhile
+    (`graph_colours.copy_colours`; nested: the outer call only) and back after.  The
+    colours a view shows: `graph_colours.of(view)` (what the dressing resolves Auto
+    with).
     **Custom design** chooses the colour of every part (35 of them) while the
     program keeps its look and layout (its style, spacing, sizes and fonts, as with
     Light and Dark): start from a design (classic: Light, Dark, Midnight, Graphite,
@@ -327,7 +419,8 @@ for dataset in load_file("path/to/SI1CIT01.CIT"):
     narrow), Derivative and Derivative advanced (d/dx on an image, and with a
     gear), Matrix convolution (a 3 × 3 matrix of signs), Nonlinear filters (a 3 × 3 window with "M") —;
     **geometry** — Zoom (drop-down list: Zoom — a magnifying glass — or Multiple
-    zoom — the glass in yellow frames), Profile (drop-down list: Profile — a small
+    zoom — the glass in yellow frames), Centred zoom right of it (drop-down list:
+    Centred zoom or Polygon zoom; user's wish), Profile (drop-down list: Profile — a small
     graph with a green profile — or Multiple profile — two of them), Redimension (a small square with an arrow
     to a larger one), Mirror (drop-down list: Horizontal mirror — ▶|◀ — or
     Vertical mirror), Rotate (drop-down list: +90°, −90°, 180° or by an angle),
@@ -382,6 +475,79 @@ for dataset in load_file("path/to/SI1CIT01.CIT"):
     same place on every image: the same coordinates (nm) for images with lengths in the
     same unit, otherwise the same place in the frame; an image the area does not reach
     is left out.
+    **Centred zoom** (`Process ▸ Centred Zoom`, its own button right of Zoom;
+    `centred_zoom.py`): a window (not modal) beside the image to type the area — its
+    **size along X and along Y**, each its own (a rectangle; at first half the image),
+    in the units of the map's axes (nm; a line's map: distance and bias, its own
+    prefixes), one pixel per arrow step — and its **centre**: the image's at first,
+    typed, *Centre of the image* to go back, or **Click on the image** (checkable): a
+    click or a drag on the map puts the centre there, a right click ends (meanwhile
+    profile lines and Localize marks leave the clicks to it: `_mouse_tool_on`) —, or
+    the dashed area **dragged on the image** while the window is open (user's wish: a
+    left press over it takes it, the pointer showing the four arrows over it; its centre
+    and the window's numbers follow as it goes, kept on the image; elsewhere the mouse
+    is the image's).  Its **sides** are dragged too (user's wish; `CentredZoomDialog.hit`:
+    a press within 6 screen pixels of a side takes it — the pointer ↔ or ↕ —, at a corner
+    both sides — a diagonal pointer): the side reaches as far from the centre as the
+    mouse, on the nearest edge between pixels (`_on_pixel_edges`: what the zoom takes),
+    never across the centre — that side alone (*Set each side* chosen if it was
+    *Symmetric*, from the halves), or with **Shift** both sides of its axis, symmetric
+    about the centre (in *Symmetric*: the size).
+    *Symmetric about the centre* (at first: half the size on each side) or **Set each
+    side**: how far the area reaches towards −X, +X, −Y, +Y (rows − and + under the
+    columns X and Y; from the halves when chosen, the size then their sum; back to
+    symmetric: that size, centred).  **Keep square** (user's wish; a check box under
+    the sizes, off at first; only on a frame — X and Y in one unit and no axes of the
+    map's own, `_one_frame`: not on line, gate dependent STS or dispersion maps): the
+    size along Y follows the size along X and back, in SI (`_make_square`: the other
+    axis follows the one typed in or dragged — `_last_axis` when none, X at first; Set
+    each side: its sides in proportion, `fit_sides`; a corner dragged: the axis reaching
+    farther leads, the other axis' dragged side follows alone, so the opposite corner
+    stays); both size boxes then take what a square can (a pixel of the coarser axis …
+    twice the shorter side of the image), and the area takes as many pixels along each
+    (`snapped_region(whole=True)`: n = ⌊s/Δx + ½⌋ about its middle, where rounding each
+    edge alone could give n along one axis and n + 1 along the other).  The area is
+    shown on the map as it is set — the blue cross at its centre and the dashed
+    rectangle around the pixels it takes, as Zoom draws them
+    (`image_tools.zoom_area_items`) — and its size is written (nm and pixels).  Its edges go to the **nearest pixel edges** (`snapped_region`: ⌊x/Δx + ½⌋,
+    so a size of n pixels takes n pixels, not n + 1 for a rounding); an area reaching
+    beyond the image is cut at its edges (*Beyond the image: cut at its edges*); fewer
+    than 2 × 2 pixels: OK and Apply disabled.  **OK** opens it as Zoom does
+    (`MainWindow._zoom_drawn`: the same new window "… (zoom)", processing note,
+    colours) and closes the window; **Apply** opens it and keeps the window for another
+    area.  On every window Zoom works on — images and movies, grid, QPI and gate imaging
+    maps, line, gate dependent STS and dispersion maps (the area's spectra as a new grid /
+    line) —; one window at a time (the tool again on the same image brings it forward,
+    on another image replaces it); it closes with its image.
+    **Polygon zoom** (`Process ▸ Polygon Zoom`, in the Centred zoom button's list;
+    `shape_zoom.py`, the geometry in `processing/shapes.py`): the part of the image in
+    a **shape** — circle (radius), ellipse (semi-axes *a*, *b*), rectangle (width,
+    height), regular polygon (3 … 24 sides, its radius the circle through its
+    corners; standing on a side: a square's sides along X and Y, a triangle's tip
+    up), star (3 … 24 tips, a tip up, inner radius 5 … 95 % of its radius) — about a
+    centre (the image's at first, typed, *Centre of the image*), turned by an angle
+    (counter-clockwise; not a circle); at first a circle half as wide as the
+    image's smaller side.  A window (not modal) beside the image shows the numbers of
+    the shape chosen only (its rows hidden otherwise; *Number of sides* and *Number of
+    tips* separate rows, their labels translated as shown), *Outside the shape* (*No
+    data (blank)* — NaN: transparent on the map, left out of the processing —, *Zero*,
+    *Mean inside the shape*, e.g. before a 2D FFT; a grid: no data only), the result
+    (its box in pixels, how many inside) and *Beyond the image: cut at its edges*.  The
+    shape is drawn on the map as it is set (dark line under light dashes, the blue
+    cross at its centre): a press inside it moves it (four arrows), a press within 6
+    screen pixels of its edge makes it larger or smaller about its centre (the
+    distance from the centre: every length scaled).  A pixel belongs to the shape when
+    its centre lies inside (`inside`: circles and ellipses in the shape's own axes;
+    polygons and stars by the even-odd rule over their corners); `pixel_mask` gives the
+    box of those pixels and which are inside; OK or Apply opens the box as Zoom does
+    (`MainWindow._zoomed_window`, shared with Zoom, Multiple zoom and Centred zoom) with
+    the outside set (`fill_outside`; a grid: its spectra there NaN), named "… (circle
+    zoom)", its processing notes ending with the shape (`describe`: "regular polygon, 6
+    sides, radius 5 nm, turned by 15°, about (10 nm, 20 nm) (outside: no data)").  On
+    images and movies (every frame) and on the maps of grid, QPI and gate imaging
+    windows; not on line maps (a shape in distance × sweep means nothing: the action
+    greyed out) nor on maps whose X and Y are not in one unit (refused, said in the
+    status bar).  One window at a time, closed with its image.
     **Profile** (Image tool bar, `Process ▸ Profile`): click the start of a
     line on the image, then its end (left or right button; **Shift**: the line is made
     horizontal or vertical, whichever is nearer) — the profile opens at once in a curve
@@ -476,6 +642,46 @@ for dataset in load_file("path/to/SI1CIT01.CIT"):
     the filters and these areas; under the transform: its transform); a right-click
     removes the areas and the drawing starts again (`FFTFilterDialog.restart_areas`;
     Filter stays on), *Filter* again keeps the filter (applied as pass / cut).
+    **Snap lattice** (user's wish, in the Filter list; 2D-FFT of an image whose X and Y
+    are one unit, else greyed): the FFT and *Process ▸ Lattice* together.  The areas are
+    drawn around Bragg peaks as for a filter; the peak in each one is **circled** on the
+    transforms (its mirror image too) **in a colour of its own** (`PEAK_COLOURS`: cyan,
+    magenta, yellow, orange, violet, white; two areas on a peak and its mirror image are
+    one wave — `fft_lattice.same_waves`: within 1.5 pixels — one colour, marked once)
+    with its **period in real space**, "λ = 7.188 Å" (λ = 1/|k|: the distance between
+    the rows of atoms).  A right-click (or
+    *Filter* again) makes the **lattice of these peaks** (`processing/fft_lattice.py`):
+    each peak — the highest point of the modulus in its area, refined by a parabola —
+    moved to the lattice's **mean wave vector** in the image (`drift.refined_peak`; not
+    with a Window on image: its transform's peaks as found); of every two peaks of
+    different directions, reduced, the basis G₁, G₂ indexing the most peaks (k = n G₁ +
+    m G₂, whole numbers within 0.2: a stray spot is left out — marked red "left out" —,
+    a peak and its mirror image are one wave), fitted by least squares to all of them;
+    the lattice a₁, a₂ with aᵢ·Gⱼ = δᵢⱼ, reduced.  Its **kind**: the most symmetric of
+    hexagonal, square, rectangular and centred rectangular whose ideal lattice (lengths
+    and directions averaged) keeps its sites within **0.1 nearest-neighbour distance**
+    of the measured ones over the whole image (at its farthest corner: 1 % off is a
+    whole period after 100) — else **oblique, as measured** (its two vectors exactly; the
+    message says which ideal kind it is close to and how far off).  Its **centre**: the
+    highest point nearest the image's centre (the Window on image's) of the lattice's
+    waves Σ|cₖ| cos(2π Gₖ·s + φₖ), cₖ the image projected on each wave (under a Hann
+    window): a site on the bright atoms.  It is drawn bottom left, as Process ▸ Lattice
+    draws it, over the **image as it is** (not filtered) — over the whole image (a few
+    thousand sites at most, else 5 sites from its centre; circles of 60 % of the
+    nearest-neighbour distance) — with the **rows of atoms of each peak in its colour**
+    (user's wish: which peak is which rows; the lattice's *Bragg rows*, below:
+    `FFTFilterDialog.bragg_peaks` — each wave n G₁ + m G₂ of the lattice once, as (h, k)
+    on the reciprocal vectors of its V1, V2); the main status bar gives its
+    kind, constants, rotation (and as measured), the peaks used.  The *Create Window*
+    under it opens that image ("… (FFT lattice)", the lattice in its Info) **with the
+    lattice kept in its window** (`FFTFilterDialog.lattice_window`: mapped to its map's
+    units and frame by `lattice_in_frame` — its Bragg rows too —, the frame by
+    `data_windows.image_extent`, as the window computes it — Recalibrate ▸ Offset kept),
+    where *Process ▸ Lattice* moves it onto the atoms with its constants and rotation
+    kept.  *Undo Last Filter* removes
+    the lattice first; a filter applied after it removes it (the filtered image shown);
+    *Reset* too; another FFT type or other units remove it; *Follow*: made again from its
+    areas on the new image (as the filters).
     **Measure**: the copy of the transform
     appears bottom right with white lines through the point under the mouse and its
     mirror image (the point measured is their crossing — no other mark);
@@ -675,22 +881,44 @@ for dataset in load_file("path/to/SI1CIT01.CIT"):
     map of the window; turned on, the mouse pointer goes onto the middle of the map, as for Zoom and
     Profile (an image shown in 3D returns to its top view); kept with the window; the button again ends.
     **Measure data** (any map): two points 1 and 2 to drag on the map clicked last, each held on a data
-    point when let go; the window's bottom line gives their values, ΔX, ΔY, Δvalue and — X and Y in one
-    unit (a frame, q-space) — their distance and its direction, else the slope ΔY/ΔX (a gate map:
-    ΔBias/ΔGate, a lever arm); it shares the bottom line with the curve tools' Measure and Measure two
+    point when let go; the window's bottom line gives, most wanted first and closely spaced: — X and Y in
+    one unit (a frame, q-space) — their distance and its direction, else the slope ΔY/ΔX (a gate map:
+    ΔBias/ΔGate, a lever arm); then ΔX, ΔY, Δvalue; then the values of P1 and P2; it shares the bottom line with the curve tools' Measure and Measure two
     points (one at a time); the button again ends.
     **Find Maximum and Minimum**: drag an area over the image: its highest (green ▲) and
     lowest (red ▼) values are marked and given, with where they are and their difference,
     in the status bar; drag another area, or Esc / a right click / the button again ends.
+    **Lattice** (Image tool bar; Process ▸ Lattice, as WSxM's; `gui/lattice.py`): artificial 2D
+    lattices drawn over the image — hexagonal, square, rectangular, centred rectangular, oblique,
+    honeycomb, kagome, or a material's — with circles, dots, lines (the net, the bonds), the unit
+    cell, the vectors, in a colour; several on one image (*Add*), each shown or hidden.  While its
+    window is open the lattice is dragged by its circles, dots or lines, and its handles move it
+    (white), set V1 (red) and V2 (blue); Alt + arrow keys move it by a pixel; *Find* holds a handle
+    let go on the highest / lowest point near it.  The lattices are kept with the window
+    (`LatticeLayers.to_state`: only on the same frame of the image) and drawn in its copies.  A
+    lattice made by the 2D FFT's **Snap lattice** keeps its **Bragg peaks**
+    (`LatticeSettings.bragg`: (h, k) on V1*, V2* — Vᵢ*·Vⱼ = δᵢⱼ — and a colour; user's wish):
+    *Bragg rows* draws the **rows of atoms** of each in its colour (`lattice_geometry`: the
+    lines k·(r − centre) = n across the image or the patch of sites, 1/|k| apart, under the
+    sites with a dark edge), and the window lists each colour's λ; they follow the lattice
+    moved, resized or turned.
     **Movie** (Image tool bar ▸ film strip, Process ▸ Movie ▸ Create Movie;
     *Create movie from images*): the images of image windows shown one after the other.
-    *Select...* chooses the current frame among the image windows (SPM IMAGE Selection;
+    Its window (redesigned, user's wish) has three columns in the order of the work,
+    each with its picture on top (the fields' colour: white, or dark with the dark
+    theme), its text under it (wrapped to the picture's width; `_Caption` asks the
+    height of its lines, so a column is never squeezed under its picture) and its
+    buttons level at the foot of the columns: **Current frame** — the image and where
+    it comes from; *Select...* chooses it among the image windows (SPM IMAGE Selection;
     the active image at first), *Add to movie* adds it at the end, *Multiple add...*
     adds several images at once in the order clicked; each frame is the image as shown
-    (its channel, with its processing).  *Last frame* shows the frame added last
-    (*Remove* takes it out), *Movie preview* plays the frames (*Delay between frames*,
-    1 s at first), *File info* ▸ *Change file...* chooses the movie file (`MOVIE_1.mpp` at
-    first, in the folder used last for movies, else the temporary folder).  OK (at
+    (its channel, with its processing) —; **Last frame added** — the frame added last,
+    where it comes from, the number of frames; *Remove* takes it out —; **Movie
+    preview** — the frames played (*Delay between frames*, 1 s at first: its label above
+    its box, both the column's width, never cut in any language).  Under them
+    the **Movie file** (its whole path, read only; *Change file...*; `MOVIE_1.mpp` at
+    first, in the folder used last for movies, else the temporary folder), then OK and
+    Cancel (Enter: OK — the buttons of the columns are not default buttons).  OK (at
     least two frames) writes the movie file and opens it in a **movie window**: the
     frames one at a time — ⏮ first, ⏪ previous, ▶/⏸ play / pause, ⏩ next, ⏭ last,
     *Loop* (again from the first after the last), the draggable slider, *Frame k / N*,
@@ -808,9 +1036,16 @@ for dataset in load_file("path/to/SI1CIT01.CIT"):
     numbers, texts and colour bar), the **size of the numbers** and **of the
     titles**, **bold** or **italic** titles and the **unit in titles** — X (nm),
     X [nm] or X / nm (the colour bar's label too); *Lines and ticks*: the **axis line
-    width**, **tick width** and **tick length**; *Colours*: of the axis lines and
-    ticks, of the numbers and of the titles (Auto: the program's; the colour bar's
-    too).  The *Saved settings* tab: **Journal style** (black, Arial 9 pt numbers
+    width**, **tick width** and **tick length**; *Colours*: the **background** around
+    and behind the map — its margins, axes and colour bar (user's wish; e.g. dark;
+    Auto: the program's, light or dark with the theme — View ▸ Theme ▸ Graph Colours;
+    `ImagePlot.setBackground`, so a background chosen is in the copies as pictures, while
+    vector copies stay transparent around the map as graphs' do) —, of the axis lines and
+    ticks, of the numbers and of the titles (Auto: the program's, light or dark with the
+    theme — or, on a background chosen, contrasting with it: black on a light one, light
+    grey on a dark one, `ImageDrawStyle.shown_colours`, so the numbers stay readable
+    when only the background is changed; the colour bar's too; the Auto swatches show the
+    colour drawn).  The *Saved settings* tab: **Journal style** (black on white, Arial 9 pt numbers
     and 10 pt titles, round numbers, a small tick between numbered ones, ticks outside
     on the bottom and left axes), **Save…** / **Load…** the look in a file, **Set as
     default for new maps** / **Program's look for new maps**.  **OK to all** gives the
@@ -842,7 +1077,9 @@ for dataset in load_file("path/to/SI1CIT01.CIT"):
     (the best plane through the whole image subtracted, at once, in a **new window**
     "… (global plane)"; the window it comes from is not changed; also on grid
     spectroscopy windows — every map — and line spectroscopy windows — the map) or **Local plane**
-    (drag one or more areas on the image with the left mouse button — a
+    (the image's window comes forward and the mouse pointer goes onto the image when the
+    tool starts, as for Zoom and Profile — also Fit 2nd and Polynomial fit (local) —; drag one or
+    more areas on the image with the left mouse button — a
     dashed green rectangle follows the mouse while it is drawn, then stays as a green
     rectangle snapped to the pixels it covers; Backspace removes the last one —
     then right-click: the single best plane through all the areas is subtracted from
@@ -1191,8 +1428,12 @@ for dataset in load_file("path/to/SI1CIT01.CIT"):
       journal figures need) — the look of the graph
       clicked last, in six tabs:
       * *Colour & general settings*: colours of background, frame, axis titles,
-        grid & ticks and scale numbers (*Print colours*: black on white; *Default
-        colours*); lines / circles / lines and circles / bars; the **waterfall**:
+        grid & ticks and scale numbers — each on **Auto** at first (None: the
+        program's, light or dark with the theme, View ▸ Theme ▸ Graph Colours; its
+        *Auto* button beside each swatch, the swatch showing the colour drawn; settings
+        saved before Auto with the old program colours — black on white — are read as
+        Auto, `LEGACY_COLOURS`) — (*Print colours*: black on white, chosen; *Default
+        colours*: all on Auto); the texts and arrows on Auto take the titles' colour; lines / circles / lines and circles / bars; the **waterfall**:
         each curve moved from the one before by a step along X and / or Y (typed
         with its unit, e.g. *0.5 nA*) — stacked spectra; **curves coloured by a
         palette** (any palette of the palette folder, reversed or not): one
@@ -2405,11 +2646,12 @@ for dataset in load_file("path/to/SI1CIT01.CIT"):
     aligned on the topography: half their difference and half their sum) and
     *Domain analysis* (up / down share, wall length and density, domain width,
     period from the spectrum, domains and bubbles, Set as mask).
-  * **Advanced process ▸ Synthetic image...** (no window of data needed; one window, kept open; user's wish): an
-    image made from a model — an **atomic lattice** (the kinds of Process ▸ Lattice or a material, its constants and
-    orientation, Gaussian atoms of a width and height, vacancies at random, a **domain wall** — the atoms beyond a
-    line shifted by fractions of a₁ and a₂ — and a **periodic modulation** — the atoms moved along or across q and
-    their heights changed, a periodic lattice distortion or a CDW's contrast), **plane waves** (a table: amplitude,
+  * **Advanced process ▸ Miscellaneous ▸ Synthetic image...** (no window of data needed; one window, kept open;
+    user's wish; Miscellaneous: the tools that are not SPM processing): an image made from a model — an **atomic
+    lattice** (the kinds of Process ▸ Lattice or a material, its constants and orientation, Gaussian atoms of a
+    width and height, vacancies at random, a **domain wall** — the atoms beyond a line shifted by fractions of a₁
+    and a₂ — and a **periodic modulation** — the atoms moved along or across q and their heights changed, a periodic
+    lattice distortion or a CDW's contrast), **plane waves** (a table: amplitude,
     period, direction and phase of each, Add / Remove wave, presets; *Whole periods across the image* makes each
     wave periodic in the frame), **steps** (number, height, terrace width, direction, edge width) or **islands and
     bumps** (discs or Gaussian bumps, one at the centre or many at random, size spread, pits), or a **moiré lattice**
@@ -2426,7 +2668,7 @@ for dataset in load_file("path/to/SI1CIT01.CIT"):
     white noise and line noise (a seed makes the random parts repeatable).  The image and its Fourier transform (Hann
     window, log scale) follow every change; the note gives the number of atoms and the first Bragg peaks, the waves
     used, the coverage; *Create window* opens the image (its settings in its header), the window stays open.
-  * **Advanced process ▸ Color palette generator** (no window of data needed; one
+  * **Advanced process ▸ Miscellaneous ▸ Color palette generator** (no window of data needed; one
     window each):
     * **Palette from image...**: a picture of a colour bar (PNG, TIFF, JPEG —
       e.g. cut from a figure); its colours are read along a line drawn in red on
@@ -2462,6 +2704,65 @@ for dataset in load_file("path/to/SI1CIT01.CIT"):
       come from that folder; for a `.cpal`, **Save in Nanonis's colour palettes
       folder** (when Nanonis is installed); else (and for a `.pal`) a file is
       chosen.  The settings are kept for the next time.
+  * **Advanced process ▸ Miscellaneous ▸ vdW heterostructures edges...** (no window of data needed; one window, kept
+    open; user's wish; `gui/heterostructure_dialog.py`, `gui/heterostructure_window.py`,
+    `processing/heterostructure.py`): the edges of the 2D materials of a van der Waals stack (graphene, hBN,
+    graphite…) drawn on its optical picture, from AFM images — which show the stacking, on a small field — and from the
+    picture — which shows the whole device.  Three panels:
+    * **AFM images**: the channels of the calibrated image windows (frames in metres; not pictures, movies or results)
+      ticked to be used, as processed in their windows or as recorded; the one chosen is shown.  Each window is a
+      `Frame`: its size, offset and scan angle in the scanner's coordinates.
+    * **Optical picture**: a picture file (`QImageReader`; reduced above 4 Mpx) or a picture window of the workspace —
+      one that shows the whole device —, in its natural colours (`ImagePlot.set_true_colours`), its pixels as units.
+      Each scan (`scan_key`: its frame and time; the channels of one scan in several windows are one frame) has a
+      `Placement`: a similarity from the scanner's metres to the picture's pixels (calibration, angle, position,
+      mirrored).  Opening a picture runs **Auto align** (`align_frames`): the calibration is not asked — the frames'
+      true sizes give it.  The AFM topography as recorded (`_afm_for_edges`: unscanned lines — exactly flat — left out,
+      plane, medians against line jumps and particles, clipped to 1–99 %; `_afm_edges`: the smoothed gradient, the part
+      of ∂Y common to a scan line and of ∂X common to a column — line offsets, the scanner's bow — taken away) and the
+      picture's L*a*b* edges are compared by a masked normalized cross-correlation (`_Correlator`: every position at
+      once by FFT; the correlations of a footprint shared by the scans of one size; a score weighed by the square root
+      of the share of the frame on the picture), for every angle of ± the range (180°: a whole turn) and every
+      calibration that makes the frames 8–100 % of the picture's shorter side (steps of 12 %).  The scans share the
+      angle and the calibration, each at its own place (the stage moved between them); with *Move together* (on when
+      they have their own scanner offsets) they are one rigid group (`Placement.moved_like`).  Coarse pass: the two
+      scans of most structure, each about 56 px across (the picture at most 200 px; angles in parallel threads);
+      the best 4 distinct matches of each calibration checked with every scan about 96 px across (scores of one
+      size: small footprints match anywhere by chance); the best 6 refined (5 angles × 5 calibrations, the first step a
+      whole coarse step either way), the best 2 down to the picture's pixels; ranked: *Next match*; the calibration,
+      angle and scores shown.  The calibration found (score ≥ 0.5) or measured is remembered per picture size
+      (`heterostructure/calibrations`) and searched first (±15 %) the next time.  *Fixed* keeps a known calibration
+      (typed, or measured on the scale bar: two clicks, the length typed).  By hand: the handles (centre: moves;
+      corner: turns, and scales when the calibration is free; the other scans take the angle and calibration unless
+      they move together), the angle typed, or point pairs (`fit_placement`; scans placed apart: `fit_shared`, one
+      angle and calibration, a position each).  The AFM image chosen is drawn over the picture (an image item with the
+      placement as its transform; an opacity slider).  Metal contacts: kept, or left out of the picture's regions
+      (`contacts_mask`: the gold-like colours — L* > 50, b* > 18, b* > 1.5 |a*| — or a colour picked, within ΔE; specks
+      left out, grown by 2 pixels).
+    * **Result**: an `OutlineLayer` over the picture and an `OutlinesEditor` — the materials (name, colour, width,
+      line style of `curve_style.LINE_STYLES`, shown, in the legend; Add, Remove, Clear outlines, Draw by hand, Edit
+      points, Undo) and the legend (corner, text size, box, text colour).  A material is found from points clicked on
+      an AFM image and on the picture (a right click removes the nearest): `grow_region` (the connected pixels within
+      a tolerance of the point's 3 × 3 mean — AFM: the ticked channels each scaled to its 1–99 % range, in %; picture:
+      the smoothed L*a*b* colours, ΔE), `clean_region` (opened and closed, holes filled, small parts left out), then
+      `material_outlines` puts the AFM regions (inside the footprints of the frames where it was picked) and the
+      picture's region (elsewhere) on a grid as fine as the AFM pixels (at most 8 per picture pixel and 3 million
+      cells), smooths it, outlines it at 0.5 (marching squares, `processing/contours.py`) and simplifies it
+      (Douglas–Peucker).  Found again (after a short pause) when a point, a setting, a placement or the contacts
+      change — not a material changed by hand (`detection["by_hand"]`) until its own points or settings change.
+      *Create window*: an `ImageData` of the picture's channels (Grey, Red, Green, Blue) at its true size,
+      `source_format` `HETEROSTRUCTURE_FORMAT`, its materials (the outlines in the frame's metres:
+      `picture_to_frame`) and legend in its metadata.  The window's settings (calibration, Fixed, contacts, opacity,
+      angle range…) are kept.
+
+    The result opens as a **`HeterostructureWindow`** (chosen by `create_data_window` from its `source_format`): an
+    image window with *Natural colours* (its processed Red, Green, Blue channels through `set_true_colours`, the
+    colour bar hidden meanwhile; off: the channel chosen in the colour map) and *Outlines...* (the editor in a window
+    of its own, Ctrl+Z there; on the map Delete, Enter and Esc work only while editing or drawing — the main window's
+    Ctrl+Z stays *Undo Last Process*).  The outlines are kept in the frame's metres (`processed_dataset` writes them
+    into the metadata: a zoom or a duplicate keeps them), in the view state (`"outlines"`), and drawn on the copies
+    and saved pictures through `ImagePlot.overlay_painters` (copies with axes: the layer itself; its edit marks are
+    `HIDDEN_IN_COPIES`).
   * **Normalise** (spectrum, grid and line windows; point at an item for
     details): each spectrum ÷ its mean, ÷ its maximum, ÷ its value at the
     sweep ends (background / normal state); **(dI/dV) ÷ (I/V)** with the
@@ -2728,7 +3029,16 @@ for dataset in load_file("path/to/SI1CIT01.CIT"):
     * a **line spectroscopy**: its line from the first to the last spectrum, drawn
       as a **dashed profile** of the image — edited as any profile (drag its ends or
       the whole line, right click for its menu) — with the profile of the image along
-      it in its own window;
+      it in its own window.  The **spectrum cut** of the line's window is marked on
+      both by an **"x" in the colour of its cursor** (blue; *Multiple spectrum cuts*:
+      one per cut, each in its cut's colour) where that spectrum was measured (its tip
+      position projected on the line, as *Show the measured points*), on the curve of
+      the profile at that distance: it follows the cursor as it is dragged, clicked
+      or moved with the arrow keys, and the line as it is edited; none when the line
+      cuts are off or without a spectrum cut, nor with *Show cursors* off (the line
+      window's `cuts_moved` signal, `spectrum_cuts()`; `ProfileManager.set_cuts`).
+      Edit ▸ Copy copies the crosses with the image; the line's window closed (the
+      profile stays) or the image closed, they go;
     * a **grid spectroscopy**: a **dashed box** around its area (a square or a
       rectangle as the grid was set up, turned with the grid's frame), with the
       grid's name: drag its **edge** to move it, a **corner** to resize it (the
@@ -2787,7 +3097,9 @@ for dataset in load_file("path/to/SI1CIT01.CIT"):
     at the selected position and the profile along the line at the selected
     bias; move them by dragging the blue/red cursors, clicking the map or with
     the arrow keys, and average neighbouring spectra / bias points; *Show
-    cursors* hides or shows the draggable lines.  **Line cuts** (as in gate
+    cursors* hides or shows the draggable lines.  With the line drawn on an image
+    (*Localize acquisition*), the spectrum cut is crossed on it and on the profile
+    along it, following the cursor (see *Localize acquisition*).  **Line cuts** (as in gate
     windows): *Off*, *Spectrum cut*, *Profile cut*, *Both*, *Multiple spectrum
     cuts*, *Multiple profile cuts* or *Multiple (both)* — several cuts drawn
     together in a graph, each in its own colour (its line and averaging band on
@@ -3126,20 +3438,22 @@ for dataset in load_file("path/to/SI1CIT01.CIT"):
 | WSxM legacy (Nanotec) | images, movies, CITS, I(V)/Z(V)/I(z)/F(z) curves | `.top .stp .stm .mot .cit .iv .zv .iz* .fz*` |
 | Nanonis | scans, spectra (bias/Z spectroscopy, sweeper, history…), grid and line spectroscopy, spectrum files *(experimental)* | `.sxm .dat .3ds .nsp` |
 | Createc STMAFM | images, vertical spectroscopy (single, along a line), grid spectroscopy, lateral manipulation, time spectroscopy, PLL sweeps | `.dat .vert .specgrid .lat .tspec .pllspec` |
-| Park Systems (XEI / SmartScan) | AFM images (topography, amplitude, phase, error, lateral...) | `.tiff .tif` |
+| Park Systems (XEI / SmartScan) | AFM images (topography, amplitude, phase, error, lateral...), force curve maps *(experimental)* | `.tiff .tif .ps-ppt` |
 | Bruker NanoScope | AFM images, all channels (Height, PeakForce QNM maps...), force curves *(experimental)* | `.spm .000 .001… .pfc` |
-| Nanosurf (C3000 / easyScan 2 / FlexAFM control software) | AFM images (all channels, forward/backward, 2nd scan), force spectroscopy (single curves, force maps with the image scanned with them), thermal tune | `.nid` |
+| Nanosurf (C3000 / easyScan 2 / FlexAFM control software; easyScan; Studio) | AFM images (all channels, forward/backward, 2nd scan), force spectroscopy (single curves, force maps with the image scanned with them), thermal tune; the older EZD files (the `.nid` layout, *experimental*), PLT text images *(experimental)*, Studio's HDF5 files — images, force curves and maps *(experimental)* | `.nid .ezd .plt .nhf` |
 | Omicron SCALA | STM / AFM images (every channel, forward/backward), single point spectroscopy (curves at their places), grid spectroscopy (`.sf*` / `.sb*`, *experimental*) | `.par` (with its `.tf0`, `.tb0`, `.cs0`… files) |
-| Omicron MATRIX | images (up and down, forward and backward; a stopped scan with its missing lines empty), curves (I(V), Z(V), Aux(V), I(t)…, there and back, at their places) | `*.Z_mtrx`, `*.I_mtrx`, `*.I(V)_mtrx`… (with the experiment's `*_0001.mtrx`) |
+| Omicron MATRIX | images (up and down, forward and backward; a stopped scan with its missing lines empty), curves (I(V), Z(V), Aux(V), I(t)…, there and back, at their places), grid spectroscopy measured during a scan (every pixel or every n-th, with the scan's image as topography; *spec only*) | `*.Z_mtrx`, `*.I_mtrx`, `*.I(V)_mtrx`… (with the experiment's `*_0001.mtrx`) |
+| Omicron (Vernissage flat files) *(experimental)* | the same as MATRIX, exported one measurement per file: images, curves at their places, grid spectroscopy (with the image of the same scan) | `*.Z_flat`, `*.I(V)_flat`… |
 | RHK Technology (R9 / XPMPro) | images (every channel, forward/backward), spectroscopy curves at their places, grid spectroscopy (CITS) with its image | `.sm4` |
 | JPK Instruments (Bruker) | AFM and QI images (every channel, trace/retrace, calibrated units), force curves, force maps and QI data (on a common height axis) | `.jpk`, `.jpk-qi-image`, `.jpk-force`, `.jpk-force-map`, `.jpk-qi-data`, `.jpk-qi-series` |
-| Asylum Research (Oxford Instruments) | AFM images (every channel, trace/retrace), force curves (approach / retract, force from the spring constant) | `.ibw` (Igor binary wave, version 5) |
+| Asylum Research (Oxford Instruments) | AFM images (every channel, trace/retrace), force curves (approach / retract, force from the spring constant), force maps (every curve on a common Z axis, the maps made of them, the sensors' X, Y per point) | `.ibw` (Igor binary wave, version 5), `.ardf` |
+| AFMWorkshop | force-distance curves (extend / retract, deflection T-B in V or force, at their places; the calibration in the info), force maps (a `.zip` archive of a map's curve files, placed by their positions on a common Z axis; *experimental*), images saved as text (*experimental*) | `.csv`, `.zip`, `.wsf` |
 | Anfatec (SXM software) | STM / AFM / ncAFM / KPFM scans (every channel — topography, current, lock-in, amplitude, phase, frequency shift… —, forward/backward, from the parameter file), a spectrum per pixel (spectrograms, *experimental*), grid and line spectroscopy (one `_Matrix.dat` file per signal, with the scan's image as topography), single spectra — Δf(V), Δf(z), I(V), I(z), force curves… *(experimental)* | `.txt` (with its `.int` images), `*_Matrix.dat`, `.dat` |
 | NumPy, MATLAB | arrays as data (user's wish): curves (1 axis, or a few columns), images (2 axes), stacks of maps (3 axes); complex: real and imaginary parts; MATLAB structures and cells opened (`s.field`, `c{1}`), numbers and texts alone as information | `.npy .npz .mat` (MATLAB 5 to 7.2: YiSPM's own reader of the level 5 layout) |
 | Generic text data (any program) | numbers in columns, with or without a header (user's wish): curves — the first column their X when it goes one way (or there and back) or is named as one, names and units from the header (`Bias (mV)`, `Current [nA]`, or a line of units), tabs / semicolons / commas / spaces and a decimal comma found by themselves; a few long rows: a curve per row; a wide matrix of numbers alone: an image — listed in the program only by extension | `.dat .txt` (the files other readers recognise first) |
 | HDF5 / NeXus (this program and others) | the files this program writes (File ▸ Save As ▸ HDF5 / NeXus: images, curves, grids, lines, gate maps, movies — read back as they were); the NXdata group of other programs' NeXus files: curves (1D), images (2D; a scan when both axes are lengths), grids (3D) | `.nxs .h5 .hdf5 .nx5` |
 | Pictures (any program) | pictures as data (user's wish): grey → *Intensity*, colour → *Grey*, *Red*, *Green*, *Blue*; 16 bits kept; EXIF orientation applied; TIFFs of 32/64-bit numbers read exactly; animated GIF, multi-page TIFF → movie | `.png .jpg .jpeg .tif .tiff .bmp .webp .gif` |
-| Less common formats *(experimental, listed only by extension in the program)* | images, high-speed AFM movies, XYZ points, volume data, force-curve maps, spectra | `.asd .afm .asc .bcr .bcrf .bii .img .txt .bin .ezd .spm .gsf .gwy .gxyzf .hdf .pxp .nao .xml .nstdat .001… .nc .plt .ps-ppt .sph .spp .hdr`(+`.dat`) `.1fl .tfr` |
+| Less common formats *(experimental, listed only by extension in the program)* | images, high-speed AFM movies, XYZ points, volume data, force-curve maps, spectra | `.asd .afm .asc .bcr .bcrf .bii .img .txt .bin .spm .gsf .gwy .gxyzf .hdf .pxp .nao .xml .nstdat .001… .nc .sph .spp .hdr`(+`.dat`) `.1fl .tfr` |
 
 Nanosurf files were checked on Nanosurf's own example files (in `Real file
 examples/Nanosurf AFM data`): images open as in Nanosurf's scripts; a scan
@@ -3163,6 +3477,30 @@ sources and licences in each folder's `SOURCE.md`): forward and backward images 
 in the larger scans (SCALA, MATRIX), current images agree with the set point, spectra and grids sit inside their
 image's frame.  Details in [FILE_FORMATS.md](FILE_FORMATS.md).
 
+No example of a MATRIX grid spectroscopy or of a flat file was available: both follow the layout described by
+open-source readers (`yispm/io/omicron/layout.py`: the values in the order measured — lines up from the bottom then down
+from the top, each line forward then backward, each point's sweep there and back), checked on synthetic files, on a
+real `*.I(V)_mtrx` file rewritten to hold a whole grid, and — flat files — on a real MATRIX image written again as a
+flat file, which reads exactly as the MATRIX reader reads it.  The MATRIX reader takes a grid only when the scanner's
+settings (points, lines, subgrid, retrace) give the file's count of values; a flat file whose axes do not give its count
+is refused rather than guessed.
+
+The AFMWorkshop readers (`yispm/io/afmworkshop/`) were checked on the four real force-distance curves and the example
+map of the afmformats project (`Real file examples/AFMWorkshop`, see its `SOURCE.md`): the curve files of three software
+versions (T-B deflection in V or force in nN; the retract stored from the turning point back is put on the extend's Z),
+a map archive placed by the curves' positions (rows from the highest Y).  The light lever gain and force constant of
+newer files go to the info as *Deflection sensitivity* and *Spring constant* for the nanomechanical tools, unless they
+are the software's default 1 (not calibrated).  No `.wsf` image was available: that reader follows the format's
+description and is marked experimental.
+
+Asylum Research force maps (`.ardf`, `yispm/io/asylum/ardf.py`, reusing the `.ibw` reader's note parser and units) were
+checked on a real 4 × 4 map (`Real file examples/Asylum Research/ForceMap001.ARDF`): every curve placed by the line and
+point it states (the map was measured in snake order), the stored sensor positions showing line 0 at the bottom and the
+points spanning the scan size from first to last, the height map equal to −ZSnsr at each curve's turning point.  The
+Nanosurf Studio files (`.nhf`, `yispm/io/nanosurf/nhf.py`, h5py) follow the manufacturer's published readers and are
+tested on synthetic files only (experimental); the older `.ezd` files go through the `.nid` reader's code
+(`NanosurfEzdReader`).
+
 The Anfatec readers (`yispm/io/anfatec/`, the program's own code) were written from the files themselves, Anfatec's
 documentation and its example script (`DisplayIntFile.zip`), with the SXM viewer of Ex-libris (GitHub) as a reference,
 and checked on Anfatec's example scans and on the test files of the Nanodrill project (`Real file examples/Anfatec`,
@@ -3180,7 +3518,9 @@ from the points' places; the signal's unit is its image's.  Single spectra are r
 one — Bias, dz or time — as X; a line of units under the names if there is one; else s, nm, mV and units guessed from
 the signals' names, said in the Info): marked *experimental* until checked on real files.
 
-`Help ▸ Supported file formats` lists them in the program.  Details,
+`Help ▸ Supported file formats` lists them in the program — one row per software (the readers' `vendor`), each
+of its formats on a line of that row; the less common formats (`listed` False) only by their extensions under the
+table.  Details,
 unit conversions, what was checked on real files and **what still has to be
 verified** are in [FILE_FORMATS.md](FILE_FORMATS.md).
 
@@ -3188,12 +3528,24 @@ verified** are in [FILE_FORMATS.md](FILE_FORMATS.md).
 
 ```
 README.md                   the program's description (GitHub's front page), citation, What's new
+CHANGELOG.md                every change to the program, by version (Unreleased: those since the last release)
 main.py                     start the GUI (python main.py [files to open ...]; Python 3.10 or newer)
 requirements.txt            the libraries needed (pip install -r requirements.txt)
 LICENSE                     the program's licence: GNU GPL v3 (Help ▸ License and Third-Party Notices)
 CITATION.cff                citation metadata (GitHub's "Cite this repository")
-.gitignore                  what stays out of the public repository (caches, builds, tests, unpublished files)
-.gitattributes              line endings: LF in the repository, the system's own when checked out
+build_exe.py, YiSPM.spec    build the program for the system it runs on (PyInstaller): YiSPM.exe on Windows;
+                            YiSPM.app and its disk image (.dmg) in dist/ on macOS
+packaging/macos/            the Mac application's icon (YiSPM.icns) and entitlements (entitlements.plist)
+.gitignore                  what stays on each computer (caches, builds, example files of other programs, own settings)
+.gitattributes              line endings: LF in the repository, the system's own when checked out; CHANGELOG.md merged
+                            line by line
+.editorconfig               the same text settings in every editor (UTF-8, 4 spaces, 120 characters)
+.github/workflows/tests.yml the tests on Windows and macOS at every push (GitHub Actions)
+.github/workflows/build-macos.yml   YiSPM.app for Apple silicon and Intel, attached to each release (GitHub Actions)
+.claude/                    Claude Code: CLAUDE.md (its instructions), settings.json and hooks/changelog_check.py (the
+                            changelog check); settings.local.json and changelog/ stay on each computer
+tests/                      the tests (pytest; conftest.py: Qt off screen; test_repository.py: names, encodings, line
+                            endings and settings that work on every system)
 yispm/
   core/                     no GUI code: usable from scripts
     compat.py               what differs between the supported library versions (numpy.trapezoid / trapz)
@@ -3203,8 +3555,14 @@ yispm/
     units.py                SI unit parsing/formatting ("500 nm" -> 5e-7 m)
   io/                       file readers
     registry.py             FileReader base class, format detection, load_file()
-    wsxm/  nanonis/  createc/  park/  bruker/  nanosurf/   one module per file format
-    omicron/  rhk/  jpk/  asylum/                         (SCALA and MATRIX; SM4; JPK TIFF / force zips; Igor waves)
+    wsxm/  nanonis/  createc/  park/  bruker/  nanosurf/   one module per file format (nanosurf: nid.py — .nid and
+                                                          .ezd —, nhf.py — Studio HDF5 files)
+    omicron/  rhk/  jpk/  asylum/                         (SCALA, MATRIX and flat files — scala.py, matrix.py, flat.py,
+                                                          layout.py: the order measured, shared by MATRIX and flat;
+                                                          SM4; JPK TIFF / force zips; Igor waves ibw.py and force
+                                                          maps ardf.py)
+    afmworkshop/                                          (force curves .csv and maps .zip — force.py; text images .wsf
+                                                          — wsf.py)
     anfatec/                                              (SXM software: parameter file + .int images, _Matrix.dat
                                                           grids, single spectra — header.py, scan.py, spectra.py)
     general/                                              (arrays: .npy/.npz, .mat; pictures as data; generic
@@ -3217,7 +3575,11 @@ yispm/
   processing/               no GUI code: plane, line flattening, derivative, equalize...
     profile.py              profiles along a line of an image (interpolated; influence radius)
     fourier2d.py            2D / 1D Fourier transform of images: windows, displays, filters, PSD, peaks
+    fft_lattice.py          2D FFT ▸ Snap lattice: the lattice of the Bragg peaks chosen (peaks refined, reciprocal
+                            basis fitted, real-space vectors, ideal kind or oblique, a site on the atoms)
     geometry.py             redimension, mirror, rotation and merge of images (+ bilinear sampling)
+    shapes.py               Polygon zoom's shapes: circle, ellipse, rectangle, regular polygon, star — outline,
+                            inside, the pixels taken, the values outside
     analysis.py             correlation, roughness, flooding (regions of an image), extremes of an area
     fitting.py              linear / polynomial least-squares fits: errors, statistics, ANOVA, bands, residuals
     nonlinear.py            nonlinear fits: the 21 basic functions, starting values, Levenberg–Marquardt, statistics
@@ -3261,6 +3623,10 @@ yispm/
     mfm.py                  magnetic force microscopy: force gradient, lift height, tilt, stray fields, tip transfer
                             function, magnetic / non-magnetic separation, domain statistics
     contours.py             iso-contours: contour lines (marching squares), level crossings, iso-surfaces
+    heterostructure.py      vdW heterostructures edges: AFM frames and their placement on an optical picture (point
+                            pairs, automatic alignment and calibration by masked cross-correlation of edges), regions of materials
+                            (AFM channels, L*a*b* colours), metal contacts, outlines (marching squares,
+                            Douglas–Peucker)
     synthesis.py            synthetic images: plane waves (periodic if wanted), lattices of Gaussian atoms (domain
                             wall, periodic modulation, vacancies, site weights, shift), steps, islands and bumps, tilt
                             and noise
@@ -3285,6 +3651,10 @@ yispm/
                             translation)
     watermark.py            the workspace (QMdiArea) with the citation watermark at its bottom left, black or white
                             as the background's colour (or picture) asks
+    grid_workspace.py       View ▸ Grid Workspace: the grid of panels (GridLayout: sizes, panels spanning cells, split,
+                            merge, remove, rows and columns, JSON), the windows fixed in their panels (title bars dragged
+                            to another, stacks with tabs), Edit (the grid drawn over the workspace, its tools), each
+                            window's data plot alone (Show only the data plots: fitted, moved, masked)
     window_icon.py          the program's logo on the main window only: the dialogs without an icon (Windows)
     routine_blocks.py       Programming interface: the blocks (the program's tools with typed inputs, outputs, settings)
     routine_engine.py       Programming interface: routines (blocks, wires, checks, .yiroutine files), runs on files
@@ -3316,6 +3686,9 @@ yispm/
     video.py                File ▸ Export Video: GIF and AVI writers, MP4 by Qt Multimedia
     theme.py                View ▸ Theme: Auto / Light / Dark / Light / Dark Schedule / Custom design, the style sheets
                             adapted to the scheme
+    graph_colours.py        View ▸ Theme ▸ Graph Colours: the program's colours of graphs and maps (light / dark
+                            sets), dark with the dark theme, copies light; every view taken in as shown, the
+                            program's black marks (ink), the window
     custom_design.py        View ▸ Theme ▸ Custom design: every part's colour (palettes; the tool bars a style sheet
                             of colours only — the program's own style and sizes kept), designs to start
                             from (PRESET_GROUPS: classic, soft and pastel, bold and dark, countries), the
@@ -3327,11 +3700,15 @@ yispm/
     image_tools.py          windows / mouse tools of the image tools (Derivative advanced, Local plane areas,
                             Zoom areas, Profile lines, Flatten filter, Equalize with its height distribution
                             chart, Polynomial Fit (order and previews), Z scale control)
-    fft_window.py           Image tool bar ▸ 2D FFT: the 2D FFT filter window (filter, measure, PSD)
+    fft_window.py           Image tool bar ▸ 2D FFT: the 2D FFT filter window (filter, measure, PSD, Snap lattice)
+    lattice.py              Process ▸ Lattice: lattices over an image (geometry, drawing, handles, Bragg rows) + its
+                            window
     psd_window.py           its Power Spectral Density window (log-log graph, numbers, linear fit)
     profiles.py             profile lines once drawn: dragged, right-click menu (points, influence radius, copy /
                             paste, rotate, flip, XYZ); their windows follow
     image_transforms.py     Redimension, Merge, Mirror, Rotate, Recalibrate of images (windows + new datasets)
+    centred_zoom.py         Process ▸ Centred Zoom: the area typed (size, centre, sides), its pixels, its window
+    shape_zoom.py           Process ▸ Polygon Zoom: the shape's window (numbers, drawing, drag and resize)
     movie.py                movie window (play, slider, frames), Create movie from images, Remove Movie Frames
     grid_tools.py           expanded mode of a grid window (maps at several sweep values, the topography, the spectrum)
     analysis_tools.py       Remove Lines, Correlation, Roughness Analysis, Flooding windows; Image to curve
@@ -3347,7 +3724,8 @@ yispm/
     formula_view.py         the formula of a fit as printed (LaTeX math typeset by Matplotlib's mathtext)
     math_text.py            LaTeX math between $ signs in the texts of graphs and maps, drawn as rich text (axis
                             titles, legends, plot titles through pyqtgraph; texts, labels, lists)
-    synthesis_dialog.py     Advanced process ▸ Synthetic image: the models, the image and its Fourier transform
+    synthesis_dialog.py     Advanced process ▸ Miscellaneous ▸ Synthetic image: the models, the image and its Fourier
+                            transform
     moire_tools.py          Synthetic image ▸ Moiré lattice: the layers panel, Commensurate angles (graph, table),
                             Twist series, the materials library and its window, the layers in colour
     gap_dialog.py           Advanced process ▸ Superconducting gap fit window (models, broadenings, best fit, maps)
@@ -3392,7 +3770,12 @@ yispm/
                             Nanonis *.cpal;
                             palettes made of colours (control points evenly spaced or where the colours bend)
     palette_dialog.py       Process ▸ Palette Settings (curve editor, palette list, merge)
-    palette_generator.py    Advanced process ▸ Color palette generator: palettes from a picture or from Matplotlib
+    palette_generator.py    Advanced process ▸ Miscellaneous ▸ Color palette generator: palettes from a picture or from
+                            Matplotlib
+    heterostructure_dialog.py  Advanced process ▸ Miscellaneous ▸ vdW heterostructures edges: the AFM images, the
+                            optical picture (calibration, placement of the frames, contacts), the materials found
+    heterostructure_window.py  its outlines (materials, line styles, legend, the layer drawn and edited on a map, the
+                            editor) and the window of its result (the picture in natural colours with the outlines)
     manual/                 Help ▸ User manual: window.py (index, search, page; the menu and tool bar lists made from
                             the running program), markup.py (pages and their markup), content.py (the chapters'
                             order), ch_*.py / adv_*.py (the chapters), figures.py (example pictures made with
@@ -3406,8 +3789,8 @@ docs/                       the documentation
   licenses/                 their full licence texts
 ```
 
-The author's tests (`tests/`) and the measurement files they read (`Real file examples/`) are kept in the
-author's own copy, not in the public repository (see below).
+The measurement files that some tests read (`Real file examples/`) stay on each author's computer, not in the
+repository: those tests skip without them (see *Working together on Windows and macOS*).
 
 ### Design rules (please keep them)
 
@@ -3450,12 +3833,87 @@ author's own copy, not in the public repository (see below).
   [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) and the texts in [licenses/](licenses).  The Qt libraries are
   used unmodified and loaded at run time; users may replace them, as the LGPL provides.
 * **Trademarks.** Names of other programs, instruments and companies (WSxM, Nanonis, Createc, Park Systems, Bruker,
-  Nanosurf, Omicron, RHK, JPK, Asylum Research…) belong to their owners and only identify the file formats read;
+  Nanosurf, Omicron, RHK, JPK, Asylum Research, AFMWorkshop…) belong to their owners and only identify the file formats read;
   their formats are read by the author's own code.
-* **Not in the public repository** (kept out by [`.gitignore`](../.gitignore)): the author's tests (`tests/`),
-  `Real file examples/` (the measurement files they read: files of the author and of open-source projects and
-  datasets, under their own licences) and documents of third parties kept in the project folder.  The program does
-  not need any of them to run.
+* **Not in the public repository** (kept out by [`.gitignore`](../.gitignore)): `Real file examples/` (the
+  measurement files some tests read: files of the authors and of open-source projects and datasets, under their own
+  licences) and documents of third parties kept in the project folder.  The program does not need any of them to run.
+
+## Working together on Windows and macOS
+
+YiSPM is developed by its authors on their own computers — on Windows and on macOS — who share their changes through
+the GitHub repository.  Everything shared is in the repository; each computer keeps only what is its own.
+
+**Setting up a computer.**  Clone the repository, then install the libraries and pytest — Windows:
+`py -m pip install -r requirements.txt pytest`; macOS: in a virtual environment, as in *Running*, then
+`pip install -r requirements.txt pytest`.  Git needs no setting of its own: `.gitattributes` decides the line endings.
+The editor reads `.editorconfig` (UTF-8, 4 spaces, lines of 120 characters; VS Code: the *EditorConfig* extension).
+
+**What is shared, what is not.**
+
+* Shared: the program, `tests/`, `CHANGELOG.md`, the documentation, `build_exe.py`, `YiSPM.spec` and `packaging/`,
+  `.github/` (the automatic tests and the Mac build), `.claude/CLAUDE.md`, `.claude/settings.json` and
+  `.claude/hooks/` (Claude Code's instructions and the changelog check).
+* Each computer's own (`.gitignore`): `Real file examples/` (the measurement files of other programs some tests read:
+  too large, and not ours to publish — the tests that need them skip when they are missing),
+  `.claude/settings.local.json` (one's own Claude Code settings), `.claude/changelog/` (the changelog check's copy of
+  the program), virtual environments, caches, `.vscode/`, what the builds make (`YiSPM.exe`, `dist/` with `YiSPM.app`
+  and its `.dmg`).
+
+**Each change.**  Pull first.  Make the change with its tests, its line in `CHANGELOG.md` (under *Unreleased*: what
+users will notice) and this guide's update; run the tests of what changed, then all of them; commit and push.  GitHub
+then runs every test on Windows and on macOS (`.github/workflows/tests.yml`: the results in the repository's
+*Actions* tab, a red cross next to a commit that broke something on one system).
+
+**Keeping both systems working.**
+
+* Paths with `pathlib`: never a `\` or `/` typed into a path, a drive letter or a folder of one computer — in the
+  code, the tests or the settings.
+* What differs between the systems goes through `yispm/gui/portable.py` (keys and their names, menus, fonts,
+  dialogs, vector copies, folders).
+* Text files are read and written with their encoding named (`encoding="utf-8"` for the program's own files; a
+  format's own for instrument files): the systems' defaults differ (Windows: the local code page; macOS: UTF-8).
+* Line endings: git stores text with LF and gives each system its own when checking out (`.gitattributes`); the
+  palettes `*.lut` keep their CRLF byte for byte, as WSxM writes them; shell scripts (`.sh`) keep LF, batch files
+  (`.bat`) CRLF.
+* File names that both systems accept: macOS allows names that Windows refuses (`< > : " | ? *`, a final dot or
+  space, CON, NUL…), and neither tells apart names that differ only by case.  `tests/test_repository.py` checks the
+  names of every file shared, that Python files are UTF-8, that text is stored with LF, and that the shared Claude Code
+  settings name no folder of one computer.
+* Tests: `py -m pytest tests` on Windows, `python3 -m pytest tests` on macOS (half an hour for all of them: run the
+  files of what changed first).  Qt draws off screen and the run ends with pytest's own exit status
+  (`tests/conftest.py`).  A feature of one system is tested on it alone (`@unittest.skipUnless(sys.platform ==
+  "win32", ...)`); a test that needs `Real file examples/` skips without it.
+
+**Building the program without Python.**  PyInstaller builds for the system it runs on only, from the same recipe
+(`YiSPM.spec`) and the same script (`build_exe.py`, with its progress window; `--console` without it):
+
+* Windows: `py -m pip install pyinstaller`, then `py build_exe.py` — `YiSPM.exe` in the project folder.
+* macOS: `pip install pyinstaller pillow` (in the virtual environment), then `python3 build_exe.py` — `YiSPM.app` in
+  `dist/` (not in the project folder: PyInstaller's work folder "YiSPM" would be the package folder "yispm" there, the
+  Mac's file system not telling capitals apart) and its disk image `dist/YiSPM-x.y-macOS-<arm64|x86_64>.dmg`, for the
+  processor of the Python that runs it (`python3 build_exe.py --disk-image` makes the image again).  The application
+  is signed ad hoc (Apple silicon runs signed code only); with `YISPM_CODESIGN_IDENTITY` set to a *Developer ID
+  Application* identity of the keychain, with it and the hardened runtime (`packaging/macos/entitlements.plist`), ready
+  to be notarized: `xcrun notarytool submit dist/YiSPM-….dmg --apple-id … --team-id … --password … --wait`, then
+  `xcrun stapler staple dist/YiSPM-….dmg`.
+* GitHub builds both Mac versions on its own Macs (`.github/workflows/build-macos.yml`): for each release published,
+  the two disk images are attached to it; by hand (*Actions ▸ Build macOS app ▸ Run workflow*) they are kept with the
+  run (*Artifacts*) — a way to try the Mac application of a change from Windows.  Each build is checked to start.
+  Signed and notarized when the repository has the secrets the workflow names (an Apple Developer account), else
+  signed ad hoc.
+* Only the Windows program is built by hand for a release (on Windows); the Mac application comes from GitHub.
+  `YiSPM.icns` is the logo (`yispm/gui/resources/YiSPM-Logo.svg`) drawn at 1024 pixels and saved with Pillow: made
+  again only if the logo changes.
+
+**The changelog.**  Both authors write in `CHANGELOG.md`; when their changes meet in a merge, both authors' lines are
+kept (`.gitattributes`: `merge=union`) — check the *Unreleased* section after a pull.  With Claude Code, the Stop hook
+`.claude/hooks/changelog_check.py` asks for the line of every program change before a session ends (started with `py`
+on Windows, `python3` on macOS; only uncommitted changes count: what was pulled is the other author's, logged by them).
+
+**A release** (by the author): its steps are in `.claude/CLAUDE.md` — the version in `yispm/__init__.py`,
+`CITATION.cff` and the README, *What's new*, the release notes and the tag `vx.y`; `YiSPM.exe` built on Windows and
+attached to the release; publishing the release makes GitHub build and attach the Mac disk images.
 
 ## Extending the program
 
@@ -3470,8 +3928,8 @@ from ..registry import FileReader, register_reader
 
 @register_reader
 class MyFormatReader(FileReader):
-    name = "My format"
-    vendor = "Nanonis"            # groups the format in the File Type list
+    name = "My format"            # the kind of data (file filters: readers of one name share a line)
+    vendor = "Nanonis"            # its row of Help ▸ Supported File Formats (one row per vendor)
     patterns = ("*.xyz",)
     data_kind = "image"
 
@@ -3526,7 +3984,10 @@ A data window takes part in Edit ▸ Copy by calling
 `self.register_plots(main_plot, other_plots...)` and implementing
 `data_text(plot)` (the numbers of a plot as tab-separated text, see
 `clipboard.matrix_text` / `columns_text`).  Image plots (`ImagePlot`) also
-give the bare map for *Copy*.
+give the bare map for *Copy*.  Drawings over a map that belong to its window (e.g. the outlines of vdW
+heterostructures edges) go in `ImagePlot.overlay_painters` — `paint(plot, painter, rect, scale)` — so that they are
+drawn on its copies and saved pictures as the lattices are; a colour picture is shown in its own colours by
+`ImagePlot.set_true_colours(rgb)` (its copies and saved pictures too).
 
 For Edit ▸ Paste and File ▸ Session, a window saves its display settings in
 `view_state()` (JSON-compatible values) and restores them in

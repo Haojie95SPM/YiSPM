@@ -15,6 +15,9 @@
   Both cuts can average neighbouring spectra / sweep points (shaded bands).
   "Line cuts" (on in a new window) turns them off: no cursors, and the map
   takes the room of the graphs of the cuts.
+  With the line drawn on an image (Localize acquisition) a cross on it, and on
+  the profile along it, shows where the spectrum cut was measured, in the colour
+  of its cursor (:meth:`LineWindow.spectrum_cuts`, :attr:`LineWindow.cuts_moved`).
 * The "Waterfall" tab shows all spectra shifted vertically.
 * *Create window* on every plot, shown while the mouse is over it: the map (beside its "A" button) as an image
   window — its processing, colours, contrast and zoom —, each cut and the waterfall as a window of curves (the
@@ -53,6 +56,7 @@ from ..processing import (DERIVATIVE_ADVANCED, NEEDS_CURRENT, apply_curve_steps,
 from ..processing.grid import MIRROR_NOTES, crop_line, mirror_line, redimension_line
 from ..processing.lockin import mean_spectra
 from . import representation
+from . import graph_colours
 from .clipboard import curve_data, matrix_text
 from .colormaps import colormap_state, restore_colormap
 from .curve_style import CurveStyle, set_legend_shown
@@ -162,6 +166,9 @@ class LineWindow(SweepOffset, DataWindow):
                      "map takes the room of the graphs.\nMultiple: several cuts in each graph, each in its colour (two "
                      "at first) — right-click the map to add one there (one per spectrum or sweep point at most), drag "
                      "a cut with the left or right mouse button, right-click a cut to remove it.")
+    #: the cuts drawn again — moved, added, removed, shown or hidden (Localize acquisition: the crosses of the spectrum
+    #: cuts on the line drawn on an image, :meth:`spectrum_cuts`)
+    cuts_moved = QtCore.Signal()
 
     def __init__(self, dataset: GridData, parent=None, reverse: bool = False):
         super().__init__(dataset, parent)
@@ -1129,6 +1136,17 @@ class LineWindow(SweepOffset, DataWindow):
         self.active_line = line if self._line_cut(line) is not None else None
         self._update_cuts()
 
+    def spectrum_cuts(self) -> list[tuple[int, QtGui.QColor]]:
+        """The cuts at a place along the line shown with their cursors — the spectrum cut, with Multiple line cuts
+        each one —: the index of the spectrum of each and the colour of its cursor on the map; none when the line cuts
+        are off, without the spectrum cut, or with the cursors hidden.  Localize acquisition marks them on the line
+        drawn on an image (user's wish: which spectrum was measured where)."""
+        if not (self._cursors_shown() and self._kind_shown("pos")):
+            return []
+        if not self.multiple():
+            return [(self.i_pos, QtGui.QColor(POSITION_PEN.color()))]
+        return [(index, cut_colour(k)) for k, index in enumerate(self.cut_indices("pos"))]
+
     def cut_indices(self, kind: str) -> list[int]:
         """The places along the line (``kind`` "pos": indices of the spectra) or sweep points ("sweep") of the cuts:
         the window's own first, then the others of Multiple line cuts."""
@@ -1455,6 +1473,7 @@ class LineWindow(SweepOffset, DataWindow):
         if self.tabs.currentWidget() is self.waterfall_tab:
             self._update_waterfall(highlight_only=True)
         self._apply_cut_mode()
+        self.cuts_moved.emit()
 
     def map_sample(self, plot, row: int, col: int) -> dict | None:
         """Data readout and Measure data on the map: the place along the line and the sweep value of the data point
@@ -1565,7 +1584,8 @@ class LineWindow(SweepOffset, DataWindow):
             for k in range(0, n, self.spin_every.value()):
                 pen = pg.mkPen(colours.map(k / max(n - 1, 1), mode="qcolor"), width=1)
                 self.waterfall.plot(self.v, self.data[k] + k * offset, pen=pen, connect="finite")
-            self._highlight = self.waterfall.plot(pen=pg.mkPen("k", width=2.5), connect="finite")
+            self._highlight = graph_colours.ink(self.waterfall.plot(pen=pg.mkPen("k", width=2.5), connect="finite"),
+                                                self.waterfall)  # (the lines' colour: light on dark graphs)
             sweep = self.dataset.sweep
             set_axis_label(self.waterfall.getAxis("bottom"), sweep.name, sweep.unit)
             set_axis_label(self.waterfall.getAxis("left"), f"{self.label} + offset", self.unit)

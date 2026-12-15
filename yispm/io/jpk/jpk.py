@@ -37,6 +37,7 @@ import numpy as np
 
 from ...core.data import Axis, Channel, GridData, ImageData, SpectrumData
 from ...core.units import parse_unit
+from .._common import common_axis
 from ..registry import FileReader, ReaderError, register_reader
 
 TIFF_TYPES = {1: ("B", 1), 2: ("s", 1), 3: ("H", 2), 4: ("I", 4), 5: ("II", 8), 6: ("b", 1), 7: ("B", 1),
@@ -454,10 +455,4 @@ class JPKForceReader(FileReader):
     @staticmethod
     def _common_axis(heights: list[np.ndarray]) -> np.ndarray:
         """Evenly spaced heights covering every curve, about as finely spaced as they are."""
-        low = min(float(np.nanmin(h)) for h in heights)
-        high = max(float(np.nanmax(h)) for h in heights)
-        points = max(len(h) for h in heights)
-        steps = [float(np.ptp(h)) / max(len(h) - 1, 1) for h in heights if np.ptp(h) > 0]
-        step = min(steps) if steps else (high - low) / max(points - 1, 1)
-        count = int(min(max((high - low) / step + 1, 2), MAX_RESAMPLING * points)) if step > 0 else points
-        return np.linspace(low, high, count)
+        return common_axis(heights, MAX_RESAMPLING)

@@ -4,34 +4,45 @@ __pycache__/
 .pytest_cache/
 
 
+# Virtual environments
 .venv/
 venv/
 env/
 
 
+# Builds (build_exe.py, its recipe YiSPM.spec and packaging/ are kept; what they make is not: YiSPM.exe, and on
+# macOS dist/ with YiSPM.app and its disk image)
 build/
 dist/
-
-
 *.exe
-build_exe.py
+*.app
+*.dmg
 *.spec
+!YiSPM.spec
 
 
-.claude/
+# Claude Code: the instructions (CLAUDE.md), the shared settings (settings.json) and the changelog hook are kept; each
+# computer's own settings and the hook's copy of the program are not
+.claude/settings.local.json
+.claude/changelog/
+
+
+# Editors
 .vscode/
 .idea/
 
 
+# Files made by the systems (macOS, Windows)
 .DS_Store
 ._*
+.Spotlight-V100
+.Trashes
 Thumbs.db
 desktop.ini
+~$*
 
 
-tests/
+# Data files of other programs, kept on each computer only (large, not ours to share: the tests that use them are
+# skipped without them)
 Real file examples/
 stmafm_remote_interface.pdf
-
-
-CHANGELOG.md

@@ -1,0 +1,16 @@
+{
+  "hooks": {
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "py -3 \"$CLAUDE_PROJECT_DIR/.claude/hooks/changelog_check.py\" 2>/dev/null || python3 \"$CLAUDE_PROJECT_DIR/.claude/hooks/changelog_check.py\"",
+            "timeout": 60,
+            "statusMessage": "Checking the changelog..."
+          }
+        ]
+      }
+    ]
+  }
+}

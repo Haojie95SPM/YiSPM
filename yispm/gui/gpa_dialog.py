@@ -50,6 +50,7 @@ from PySide6 import QtCore, QtGui, QtWidgets
 
 from ..core.data import Axis, Channel, GridData, ImageData, SpectrumData
 from ..core.units import format_quantity
+from . import graph_colours
 from ..processing import drift, gpa, robust_levels
 from ..processing import lawler_fujita as lf
 from ..processing.qpi import topography_channel
@@ -1404,7 +1405,7 @@ class GPADialog(QtWidgets.QDialog):
             mark = self.expected_value(item, key)
             if mark is not None:
                 dashed = pg.mkPen((0, 0, 0), width=1.5, style=QtCore.Qt.PenStyle.DashLine)
-                self.histogram.addItem(pg.InfiniteLine(mark[0], angle=90, pen=dashed))
+                self.histogram.addItem(graph_colours.ink(pg.InfiniteLine(mark[0], angle=90, pen=dashed), self.histogram))
                 text += f"; dashed line: {mark[1]}"
         self.label_statistics.setText(text)
 

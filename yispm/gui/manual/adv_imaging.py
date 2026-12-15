@@ -1,7 +1,8 @@
 # YiSPM — Copyright © 2026 Haojie Guo. Licensed under the GNU GPL v3 or later: see the LICENSE file.
 # SPDX-License-Identifier: GPL-3.0-or-later
 """User manual, Advanced process (part 2): gate dependent STS and imaging, Lawler–Fujita correction, QPI, geometric phase
-analysis, spectroscopic maps, ncAFM (force deconvolution, KPFM) and the color palette generator."""
+analysis, spectroscopic maps, ncAFM (force deconvolution, KPFM), the color palette generator and the miscellaneous tools
+(vdW heterostructures edges)."""
 
 from .markup import page
 
@@ -863,7 +864,7 @@ power law gives the modulus and the fluidity together.</tip>
          "Make an image from a model — an atomic lattice (with a domain wall, a periodic modulation, vacancies), plane "
          "waves, steps, islands or bumps — with a tilt and noise: an image whose answer is known, to try the tools on.",
          """
-<p><m>Advanced process ▸ Synthetic image</m> (no data window needed; one window, kept open) makes an image from a model.
+<p><m>Advanced process ▸ Miscellaneous ▸ Synthetic image</m> (no data window needed; one window, kept open) makes an image from a model.
 The image and the modulus of its Fourier transform (log scale, q = 0 at the centre) follow every change; <i>Create
 window</i> opens the image as an image window, with the settings that made it in its file header, and the window stays
 open for the next image.</p>
@@ -926,7 +927,7 @@ and σ<sub>line</sub> (each row).</p>
 [[advanced.lawler-fujita]]; steps for [[analysis.terraces]]; islands for [[analysis.grains]]; line noise for
 [[process.remove-lines]].</tip>
 """,
-         where=("Advanced process ▸ Synthetic image",),
+         where=("Advanced process ▸ Miscellaneous ▸ Synthetic image",),
          code=("yispm/processing/synthesis.py", "yispm/gui/synthesis_dialog.py"),
          see=("analysis.lattice", "process.fft", "advanced.moire")),
     page("advanced.moire", "Moiré lattices",
@@ -934,7 +935,7 @@ and σ<sub>line</sub> (each row).</p>
          "period against the twist, the commensurate twists and their supercells, your own materials, twist series as "
          "movies.",
          """
-<p>In <m>Advanced process ▸ Synthetic image</m>, the model <b>Moiré lattice (twisted layers)</b> stacks layers of 2D crystals
+<p>In <m>Advanced process ▸ Miscellaneous ▸ Synthetic image</m>, the model <b>Moiré lattice (twisted layers)</b> stacks layers of 2D crystals
 — two materials, or up to eight layers — and draws the moiré they make: the long period over which their lattices fall in
 and out of step.</p>
 <h3>Layers</h3>
@@ -1010,7 +1011,7 @@ shows the moiré's satellites around each Bragg peak, as the Fourier transform o
          "Make colour palettes from a picture of a colour bar or from Matplotlib's colour maps, and save them in the "
          "program's or other programs' formats.",
          """
-<p><m>Advanced process ▸ Color palette generator</m> (no data window needed; one window each):</p>
+<p><m>Advanced process ▸ Miscellaneous ▸ Color palette generator</m> (no data window needed; one window each):</p>
 <ul>
 <li><m>… ▸ Palette from image</m>: a picture of a colour bar (PNG, TIFF, JPEG — e.g. cut from a figure); its colours are read
 along a red line on the picture — across its longer side at first (or horizontal / vertical), at a chosen place, averaged
@@ -1034,8 +1035,81 @@ time, each at the <i>s</i> where the palette drawn through the points so far (li
 closely (e.g. jet within 1.5 levels with 12 points).  The preview's difference is that maximum, in levels of 255.</p>
 </how>
 """,
-         where=("Advanced process ▸ Color palette generator ▸ Palette from image",
-                "Advanced process ▸ Color palette generator ▸ Palette from Matplotlib"),
+         where=("Advanced process ▸ Miscellaneous ▸ Color palette generator ▸ Palette from image",
+                "Advanced process ▸ Miscellaneous ▸ Color palette generator ▸ Palette from Matplotlib"),
          code=("yispm/gui/palette_generator.py", "yispm/gui/palettes.py"),
          see=("display.palette",)),
+    page("advanced.heterostructure", "vdW heterostructures edges",
+         "Draw the edges of the 2D materials of a van der Waals stack on its optical picture, from AFM images of the "
+         "stack (which show the stacking) and from the picture (which shows the whole device).",
+         """
+<p><m>Advanced process ▸ Miscellaneous ▸ vdW heterostructures edges</m> (one window, kept open) outlines the materials of a
+stack — graphene, hBN, graphite or any other — on its optical picture.  On the optical picture the stacking can hardly be
+seen; on the AFM images (topography, phase, amplitude…) it can, but over a smaller field.  The tool puts the AFM images on
+the picture at their true size and finds each material on both.</p>
+<h3>1. AFM images</h3>
+<p>The channels of the calibrated image windows of the workspace are listed: tick those to use — several channels of a
+scan, several scans.  They are taken as processed in their windows (level them there first: [[process.plane]]), or as
+recorded.  The one chosen in the list is shown below it.</p>
+<h3>2. Optical picture</h3>
+<ul>
+<li><i>Open picture…</i> (PNG, JPEG, TIFF, BMP…), or a picture already open in the workspace — one that shows the whole
+device: it is shown in its natural colours.  Pictures larger than 4 megapixels are reduced first.</li>
+<li><b>The AFM frames are found on it at once</b> (<i>Auto align</i>): their edges are matched with the picture's over every
+angle (± the angle range; 180°: a whole turn) and every size, and the frames' true sizes give the picture's
+<b>calibration</b> (nm per pixel) — nothing to type.  Scans of one session share the angle and the calibration, each at its
+own place (the stage moved between them); <i>Move together</i> (on when the scans have their own scanner offsets) keeps
+their places relative to each other instead.  The calibration found is remembered for pictures of the same size and tried
+first the next time.  <i>Next match</i>: the next guess.  A known calibration — typed, or <i>Measure scale bar</i> (click
+both ends of the picture's scale bar, then type its length) — is kept with <i>Fixed</i>.</li>
+<li><b>Adjust</b> if needed: drag the round handle (moves the frame) or the square one (turns it, and scales it when the
+calibration is not fixed), type the angle, or <i>Point pairs</i> (click a point of an AFM image, then the same point on the
+picture: two pairs or more).  The image chosen is shown over the picture (the slider: how much of it shows);
+<i>Mirrored</i>: a camera that mirrors the picture.</li>
+<li><b>Metal contacts</b>: the gold pads can be left out — found by their colour, or by the colour picked on them — of the
+materials found on the picture.</li>
+</ul>
+<h3>3. Result</h3>
+<ul>
+<li><b>Materials</b>: choose one in the table (or <i>Add material</i>), then click it on an AFM image — and on the picture
+where the AFM images do not reach and it can be seen.  Each point adds the pixels connected to it whose values are within
+the tolerance (AFM: % of the range of each ticked channel; picture: colour difference ΔE); a right click removes the
+nearest point.  <i>Fill holes</i>, <i>Smoothness</i>, <i>Simplify</i> and <i>Smallest part</i> clean the outline.</li>
+<li><b>Lines</b>: the colour, width and style (solid, dash, dot, dash dot…) of each material, drawn or not, in the legend or
+not; the legend's corner, text size and box.</li>
+<li><b>Adjust by hand</b>: <i>Edit points</i> — drag a point, double-click a side to add one, right-click a point (or
+<k>Delete</k>) to remove it; <i>Draw by hand</i> — click the corners of a new outline, double-click (or <k>Enter</k>) to
+close it, <k>Esc</k> to give it up.  <i>Undo</i> (<k>Ctrl+Z</k>) takes a change back.  A material changed by hand is no more
+redrawn from its points until its points or settings change.</li>
+<li><i>Create window</i> opens the picture at its true size (its scale bar measures it) with the outlines and the legend, in
+a window of the workspace: <i>Natural colours</i> (off: a channel in the colour map); <i>Outlines…</i> restyles and adjusts
+them.  They are kept with the window, follow a zoom and are drawn on its copies and saved pictures
+([[files.save-as]]).</li>
+</ul>
+<how>
+<p><b>Placement</b>: a similarity from the scanner's coordinates (metres) to the picture's pixels — the calibration, an
+angle, a position, maybe mirrored —; each frame keeps its size, offset and scan angle.  <b>Point pairs</b>: the similarity of
+least squares (two pairs fix it; scans placed apart share the angle and the calibration).  <b>Auto align</b>: the edges (the
+size of the smoothed gradient) of the AFM topography as recorded — unscanned lines left out; the offsets of the scan lines,
+the scanner's bow, particles and line jumps taken away — and of the picture (its colours in CIE L*a*b*), compared by a
+normalized cross-correlation with masks at every position at once (Fourier transforms), for each angle and each calibration
+that makes the frames 8–100 % of the picture's shorter side (steps of 12 %): on coarse pixels first, then the best matches
+of each calibration checked on finer pixels with every scan, and the best of those refined down to the picture's pixels.
+The score is that correlation (−1…1; above about 0.4 a good match).</p>
+<p><b>Regions</b>: from each point, the pixels connected to it (along X and Y) whose features are within the tolerance of the
+point's (the mean of the 3 × 3 pixels around it) — the ticked AFM channels each scaled to its 1–99 % range, or the
+picture's colours in L*a*b* (ΔE: their distance) —, smoothed (opened and closed), holes filled, small parts left out.
+<b>Outline</b>: inside the footprint of each AFM frame where the material was picked its AFM region counts, elsewhere its
+picture region; both put on a grid as fine as the AFM pixels, outlined at half-way (marching squares) and simplified
+(Douglas–Peucker).</p>
+</how>
+<tip>Tick the topography of every scan (it is what is matched with the picture), and channels that differ between the
+materials (the phase often shows graphene on hBN better than the topography) — levelled in their windows for the
+materials.  Inside an AFM frame the AFM image decides: where a material goes on outside the frame, pick it
+on the picture too, or extend its outline by hand.</tip>
+""",
+         where=("Advanced process ▸ Miscellaneous ▸ vdW heterostructures edges",),
+         code=("yispm/processing/heterostructure.py", "yispm/gui/heterostructure_dialog.py",
+               "yispm/gui/heterostructure_window.py"),
+         see=("process.plane", "display.scale-bar")),
 ]

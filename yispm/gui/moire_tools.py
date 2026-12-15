@@ -1,6 +1,7 @@
 # YiSPM — Copyright © 2026 Haojie Guo. Licensed under the GNU GPL v3 or later: see the LICENSE file.
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Advanced process ▸ Synthetic image ▸ Moiré lattice (user's wish): the panel of the model and its materials.
+"""Advanced process ▸ Miscellaneous ▸ Synthetic image ▸ Moiré lattice (user's wish): the panel of the model and its
+materials.
 
 * :class:`MaterialLibrary` - the materials: the program's (:data:`.lattices.PRESETS`) and the user's own (kept in the
   settings, saved to and read from ``*.json`` files to share them)
@@ -29,6 +30,7 @@ from PySide6 import QtCore, QtGui, QtWidgets
 from ..processing import moire, synthesis
 from ..processing.lattices import BASES, EQUAL_SIDES, FIXED_ANGLE, KINDS, PRESETS, Material, material_of_kind
 from . import colormaps, language
+from . import graph_colours
 from .image_tools import ImagePreview
 
 NM = 1e-9
@@ -655,6 +657,7 @@ class MoirePanel(QtWidgets.QWidget):
         self.plot.addItem(self.found_points)
         self.twist_line = pg.InfiniteLine(0.0, angle=90, movable=True, pen=pg.mkPen((20, 20, 20), width=1.5),
                                           hoverPen=pg.mkPen((230, 40, 40), width=2))
+        graph_colours.ink(self.twist_line, self.plot)  # (dark on light graphs, light on dark ones)
         self.twist_line.setToolTip("The twist of B on A: drag it")
         self.plot.addItem(self.twist_line)
         self.plot.setToolTip("The moiré period against the twist of B on A (the dots: commensurate twists found); drag "

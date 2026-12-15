@@ -1,0 +1,23 @@
+# The same text settings in every editor, on Windows and on macOS (https://editorconfig.org: built into most editors;
+# VS Code: the "EditorConfig for VS Code" extension).  Line endings are left to git (.gitattributes).
+root = true
+
+[*]
+charset = utf-8
+insert_final_newline = true
+trim_trailing_whitespace = true
+indent_style = space
+indent_size = 4
+
+[*.py]
+max_line_length = 120
+
+[*.{md,cff,yml,yaml,json}]
+indent_size = 2
+
+[*.md]
+trim_trailing_whitespace = false
+
+[*.lut]
+insert_final_newline = unset
+trim_trailing_whitespace = unset

@@ -1,9 +1,9 @@
 # YiSPM — Copyright © 2026 Haojie Guo. Licensed under the GNU GPL v3 or later: see the LICENSE file.
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Moiré lattices (Advanced process ▸ Synthetic image ▸ Moiré lattice; user's wish): layers of 2D crystals stacked,
-twisted and strained — two materials or n layers —, the moiré they make (the long period over which their lattices fall
-in and out of step), the twist angles at which they are commensurate, and images of them as an STM would show them.
-No GUI code.
+"""Moiré lattices (Advanced process ▸ Miscellaneous ▸ Synthetic image ▸ Moiré lattice; user's wish): layers of 2D
+crystals stacked, twisted and strained — two materials or n layers —, the moiré they make (the long period over which
+their lattices fall in and out of step), the twist angles at which they are commensurate, and images of them as an STM
+would show them.  No GUI code.
 
 * :class:`Layer`: a material (:class:`.lattices.Material`) twisted by θ (counter-clockwise), strained — biaxially (ε_b)
   and uniaxially (ε_u along the direction φ, the Poisson ratio ν across it: ε = ε_b·1 + ε_u·R(φ) diag(1, −ν) R(−φ)) —,

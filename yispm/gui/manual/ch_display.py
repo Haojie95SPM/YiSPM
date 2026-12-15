@@ -126,10 +126,14 @@ proportions links height and width.</li>
 (e.g. <i>V</i><sub>g</sub>), <b>Ω</b> inserts Greek letters and symbols (Δ, µ, °, ±, Å, ħ…); HTML tags work too.</li>
 <li>The <b>font</b> (titles, numbers, texts and colour bar), the size of the numbers and of the titles, bold or italic
 titles, the <b>unit in titles</b> — X (nm), X [nm] or X / nm.</li>
-<li>Axis line width, tick width and length; the colours of lines, numbers and titles.</li>
+<li>Axis line width, tick width and length; the colours of lines, numbers and titles, and of the <b>background</b>
+around and behind the map (its margins, axes and colour bar; e.g. dark for slides or screens).  On <i>Auto</i> they are the
+program's — light or dark with the theme, light in copies (<m>View ▸ Theme ▸ Graph Colours</m>); on a background chosen, the
+lines, numbers and titles left on <i>Auto</i> contrast with it (light on a dark one), so they stay readable.  A background
+chosen is in copies as pictures; vector copies stay transparent around the map, as for graphs.</li>
 </ul>
 <h3>Saved settings tab</h3>
-<p><b>Journal style</b> (black, Arial 9 pt numbers and 10 pt titles, round numbers, ticks outside on the bottom and left
+<p><b>Journal style</b> (black on white, Arial 9 pt numbers and 10 pt titles, round numbers, ticks outside on the bottom and left
 axes); <b>Save… / Load…</b> the look in a file; <b>Set as default for new maps</b> / <b>Program's look for new maps</b>.
 <b>OK to all</b> gives the look to every map of the workspace.  Each map keeps its own titles, log scales, texts and
 image size.</p>
@@ -411,7 +415,8 @@ axis, at the legend — or <b>on a curve</b>: on the <i>Curves</i> tab, that cur
 clicked last, in six tabs.  The graph shows every change at once; <i>OK</i> keeps it, <i>Cancel</i>
 puts the look back, <i>OK to all</i> gives it to every graph, <i>Default</i> shows the program's look.</p>
 <h3>Colour &amp; general settings</h3>
-<p>Colours of background, frame, titles, grid and numbers (<i>Print colours</i>: black on white); lines / circles /
+<p>Colours of background, frame, titles, grid and numbers — each on <i>Auto</i> at first: the program's, light or dark with
+the theme (<i>Default colours</i>: all on Auto again; <i>Print colours</i>: black on white); lines / circles /
 lines and circles / bars; the <b>waterfall</b>: each curve moved from the one before by a step along X and / or Y
 (typed with its unit, e.g. <i>0.5 nA</i>) — stacked spectra.  <b>Curves coloured by a palette</b> — any palette of the
 palette folder (as in <i>Palette setting</i>), reversed or not: <i>one colour per curve</i>, from the palette's low end

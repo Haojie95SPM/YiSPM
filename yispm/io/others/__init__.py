@@ -5,7 +5,8 @@ formats (field order, byte positions, magic strings, scale factors) — each mod
 
 No example files were available: the readers are marked *experimental* (``FileReader.experimental``) until
 checked on real files.  They are not lines of the table of Help ▸ Supported File Formats (``listed`` False): their
-extensions are listed under it.
+extensions are listed under it — but for the Park Systems force curve maps (``.ps-ppt``) and the Nanosurf text images
+(``.plt``), lines of their vendor's row (user's wish).
 """
 
 from . import (burleigh_femto_hitachi, gwy_native, header_images, lf_maps, movies_maps_packed,  # noqa: F401

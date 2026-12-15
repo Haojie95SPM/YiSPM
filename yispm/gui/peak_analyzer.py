@@ -40,6 +40,7 @@ from PySide6 import QtCore, QtGui, QtWidgets
 
 from ..core.data import Axis, Channel, SpectrumData
 from ..core.units import format_quantity, prefixed_unit
+from . import graph_colours
 from ..processing.peaks import (BASELINE_MODES, CONNECTIONS, CONSTANTS, INTEGRATION_LIMITS, PEAK_DIRECTIONS,
                                 PEAK_METHODS, TREATMENTS, BaselineSettings, Peak, PeakSettings, baseline,
                                 constant_baseline, find_anchors, find_peaks, gap_estimate, integrate_peaks, peak_at,
@@ -270,7 +271,8 @@ class PeakAnalyzer(QtWidgets.QDialog):
         # -- the preview -------------------------------------------------------------------
         self.preview = preview_plot()
         self.preview.setMinimumWidth(380)
-        self.preview_curve = self.preview.plot(pen=pg.mkPen((0, 0, 0), width=1.3), connect="finite")
+        self.preview_curve = graph_colours.ink(self.preview.plot(pen=pg.mkPen((0, 0, 0), width=1.3), connect="finite"),
+                                               self.preview)
         self.reference_line = pg.InfiniteLine(0.0, angle=0, pen=pg.mkPen((120, 120, 120), width=1,
                                                                           style=QtCore.Qt.PenStyle.DashLine))
         self.preview.addItem(self.reference_line, ignoreBounds=True)

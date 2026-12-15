@@ -592,7 +592,9 @@ the file names, else the smallest image showing all of it).</p>
 <ul>
 <li><b>Curves</b>: a <b>cyan cross</b> at each place, with its name (several for merged curves or points of a grid).</li>
 <li><b>A line spectroscopy</b>: its line drawn as a <b>dashed profile</b> of the image — editable as any profile — with the
-profile of the image along it.</li>
+profile of the image along it.  A <b>cross</b> (×, in the colour of the cursor) on the line and on the profile shows where
+the spectrum cut of the line's window was measured, and follows the cursor as you drag it (with <i>Multiple spectrum
+cuts</i>, one for each cut; hidden with the cursors).</li>
 <li><b>A grid</b>: a <b>dashed box</b> around its area, turned with its frame: drag its edge to move it, a corner to resize
 it, the round handle to turn it.</li>
 <li>Right-click a cross or box: remove it (a box: also <i>Back to where the grid was measured</i>).  Right-click a box or line:

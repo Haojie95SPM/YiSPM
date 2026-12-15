@@ -117,6 +117,18 @@ def check_size(count: int, itemsize: int = 8) -> None:
                           f"memory ({memory / 2 ** 30:,.0f} GiB): the header is probably damaged")
 
 
+def common_axis(curves_x: list[np.ndarray], max_resampling: int = 4) -> np.ndarray:
+    """Evenly spaced values covering every curve's X (each curve its own range: force maps), about as finely spaced as
+    the most finely spaced curve — at most ``max_resampling`` times the points of the longest curve."""
+    low = min(float(np.nanmin(x)) for x in curves_x)
+    high = max(float(np.nanmax(x)) for x in curves_x)
+    points = max(len(x) for x in curves_x)
+    steps = [float(np.nanmax(x) - np.nanmin(x)) / max(len(x) - 1, 1) for x in curves_x if np.nanmax(x) > np.nanmin(x)]
+    step = min(steps) if steps else (high - low) / max(points - 1, 1)
+    count = int(min(max((high - low) / step + 1, 2), max_resampling * points)) if step > 0 else points
+    return np.linspace(low, high, count)
+
+
 def fill_to_length(values: np.ndarray, length: int) -> np.ndarray:
     """Truncate or NaN-pad a 1D array (used for incomplete/aborted measurements)."""
     values = np.asarray(values, dtype=float)

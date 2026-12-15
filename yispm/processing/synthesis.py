@@ -1,8 +1,8 @@
 # YiSPM — Copyright © 2026 Haojie Guo. Licensed under the GNU GPL v3 or later: see the LICENSE file.
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Synthetic images (Advanced process ▸ Synthetic images, user's wish): images whose answer is known — to try the
-program's tools on them (the 2D FFT and its filters, Lawler–Fujita, GPA, QPI, Plane, Remove Lines, grains, terraces…)
-or to compare a measurement with a model.  No GUI code.
+"""Synthetic images (Advanced process ▸ Miscellaneous ▸ Synthetic image, user's wish): images whose answer is known — to
+try the program's tools on them (the 2D FFT and its filters, Lawler–Fujita, GPA, QPI, Plane, Remove Lines, grains,
+terraces…) or to compare a measurement with a model.  No GUI code.
 
 * **Plane waves** (:func:`plane_waves`): z = Σ A·cos(2π **k**·**r** − φ), each wave given by its amplitude A, period
   λ = 1/|**k**|, the direction θ of **k** and its phase φ; optionally each **k** moved to the nearest one with a whole

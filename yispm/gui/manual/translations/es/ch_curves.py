@@ -564,7 +564,7 @@ en el voltaje bias del punto de consigna interpolada linealmente (promediada sob
 </how>
 """),
     'curves.localize': (
-        '10432431c3',
+        '126bf95fb1',
         'Localizar adquisición',
         'Dónde se midieron los espectros, una línea o una rejilla, dibujado sobre una imagen de la muestra.',
         """
@@ -575,7 +575,9 @@ que nombra el archivo, o si no la imagen más pequeña que la muestra entera).</
 <ul>
 <li><b>Curvas</b>: una <b>cruz cian</b> en cada lugar, con su nombre (varias para curvas fusionadas o puntos de una rejilla).</li>
 <li><b>Una espectroscopía en línea</b>: su línea dibujada como un <b>perfil discontinuo</b> de la imagen — editable como cualquier perfil — con el
-perfil de la imagen a lo largo de ella.</li>
+perfil de la imagen a lo largo de ella.  Una <b>cruz</b> (×, del color del cursor) sobre la línea y sobre el perfil muestra dónde
+se midió el corte de espectro de la ventana de la línea, y sigue al cursor cuando lo arrastra (con <i>Multiple spectrum
+cuts</i>, una por cada corte; oculta con los cursores).</li>
 <li><b>Una rejilla</b>: un <b>recuadro discontinuo</b> alrededor de su área, girado con su marco: arrastre su borde para moverlo, una esquina para
 redimensionarlo, el asa redonda para girarlo.</li>
 <li>Clic derecho en una cruz o un recuadro: eliminarlo (un recuadro: también <i>Volver a donde se midió la rejilla</i>).  Clic derecho en un recuadro o una línea:

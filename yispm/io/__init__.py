@@ -19,7 +19,7 @@ from .registry import (
 )
 
 # Register all readers (import order = order in the GUI filter list).
-from . import wsxm, nanonis, createc, park, bruker, nanosurf, omicron, rhk, jpk, asylum, anfatec, native, general, others, nexus  # noqa: E402,F401,E501
+from . import wsxm, nanonis, createc, park, bruker, nanosurf, omicron, rhk, jpk, asylum, anfatec, afmworkshop, native, general, others, nexus  # noqa: E402,F401,E501
 
 __all__ = [
     "FileReader",

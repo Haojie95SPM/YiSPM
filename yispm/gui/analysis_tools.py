@@ -32,6 +32,7 @@ from ..core.data import Axis, Channel, ImageData, SpectrumData
 from ..core.units import format_quantity, parse_unit, prefixed_unit
 from ..processing import REMOVE_LINES, REMOVE_STYLES, analysis, geometry, line_jumps, remove_lines
 from . import clipboard, colormaps, language, representation
+from . import graph_colours
 from .colour_bar import set_axis_label
 from .curve_tools import _unit_choices
 from .data_windows import style_plot
@@ -657,7 +658,7 @@ class AutoRemoveLinesDialog(QtWidgets.QDialog):
         style_plot(self.graph)
         set_axis_label(self.graph.getPlotItem().getAxis("bottom"), "Line", "")
         set_axis_label(self.graph.getPlotItem().getAxis("left"), "Deviation (× noise)", "")
-        self.curve = self.graph.plot([], [], pen=pg.mkPen((40, 40, 40), width=1))
+        self.curve = graph_colours.ink(self.graph.plot([], [], pen=pg.mkPen((40, 40, 40), width=1)), self.graph)
         self.dots = self.graph.plot([], [], pen=None, symbol="o", symbolSize=6,
                                     symbolBrush=pg.mkBrush(220, 30, 30), symbolPen=None)
         dash = pg.mkPen((30, 90, 220), width=1, style=QtCore.Qt.PenStyle.DashLine)

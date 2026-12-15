@@ -6,8 +6,9 @@ each one starts, :class:`ScheduleDialog`, followed while the program runs; calle
 (the colour of every part chosen, and the workspace's background — a colour or a picture: :mod:`.custom_design`).
 
 The theme is the colour scheme of Qt's own style (:meth:`QStyleHints.setColorScheme`): windows, menus, tool bars,
-dialogs and their controls change together.  The graphs and maps keep their own colours (white figures, as copied
-and printed).  Texts given a colour of their own for a light background — the grey hints, dark red warnings, brown
+dialogs and their controls change together.  The graphs and maps follow it with the program's colours of their own —
+dark with the dark theme, their copies light (:mod:`.graph_colours`, View ▸ Theme ▸ Graph Colours; user's wish):
+:class:`ThemeAdapter` gives them the colours of the scheme at every change.  Texts given a colour of their own for a light background — the grey hints, dark red warnings, brown
 and dark blue notes — are lightened while the scheme is dark (:class:`ThemeAdapter`: every widget, also those made
 later), back to their colour in a light scheme; a text on a background of its own (a yellow note…) keeps its colours.
 
@@ -33,7 +34,7 @@ THEMES = {"auto": ("Auto", "As the system is set (light or dark), following it w
           "design": ("Custom design...", "The colour of every part of the program chosen (windows, fields, buttons, "
                                          "selection, menu bar, menus, tool bars, status bar, tooltips, tabs, scroll "
                                          "bars...) and the workspace's background: a colour or a picture of your own")}
-DEFAULT_THEME = "auto"
+DEFAULT_THEME = "light"  # the first start on a computer (user's wish; then as chosen, kept: MainWindow)
 LEGACY_THEMES = {"custom": "scheduled"}  # (the schedule was called "Custom" before: kept when read again)
 # The schedule of the Light / Dark Schedule theme (user's wish): the times the light and the dark themes start
 LIGHT_FROM_KEY = "view/theme_light_from"
@@ -142,8 +143,11 @@ class ThemeAdapter(QtCore.QObject):
 
     def refresh(self, *_args) -> None:
         """The scheme changed: every widget's style sheet again (those taking the palette's colours, "palette(base)",
-        set again so that they take the new ones)."""
+        set again so that they take the new ones), the graphs' and maps' colours (:func:`.graph_colours.refresh`)."""
+        from . import graph_colours
+
         self.dark = is_dark()
+        graph_colours.refresh(self.dark)
         for widget in QtWidgets.QApplication.allWidgets():
             self.adapt(widget)
             try:

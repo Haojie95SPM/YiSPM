@@ -23,8 +23,8 @@ Files (``*.lut``)
 
 Both are read; palettes are saved in this program's format.  In a list of palettes two files with
 the same name are shown once — this program's file rather than a classic one (:func:`palette_files`).
-Advanced process ▸ Color palette generator also writes the classic format (:func:`wsxm_palette_text`: its
-header, "Image header size" the size of the file in bytes, lines ending in CR LF, as the format has them).
+Advanced process ▸ Miscellaneous ▸ Color palette generator also writes the classic format (:func:`wsxm_palette_text`:
+its header, "Image header size" the size of the file in bytes, lines ending in CR LF, as the format has them).
 
 Colour tables (``*.pal``, written by :func:`createc_palette_text`): three header lines that the reading
 software skips (:data:`CREATEC_HEADER`), then exactly 256 lines of red, green and blue (0…255, eight
@@ -89,8 +89,11 @@ def program_palette_folder(bundled: Path = BUNDLED_FOLDER) -> Path:
     its own files anew at each start, in a folder deleted when it closes — a palette saved there would be lost: it
     takes the "palettes" folder next to it when there is one (e.g. in the program's own folder), else a "palettes"
     folder in the user's application data, given the program's own colour maps it lacks at each start (the user's
-    palettes kept).  Run from its source, the program keeps its "palettes" folder — unless that folder cannot be
-    written (a source folder installed read-only): then the folder in the user's application data, as above."""
+    palettes kept).  The macOS application (YiSPM.app) keeps its files inside itself, never to be written (that would
+    break its signature): there is no "palettes" folder next to its executable (Contents/MacOS), so it takes the
+    folder in the user's application data too.  Run from its source, the program keeps its "palettes" folder — unless
+    that folder cannot be written (a source folder installed read-only): then the folder in the user's application
+    data, as above."""
     if not getattr(sys, "frozen", False):
         if os.access(bundled, os.W_OK):
             return bundled

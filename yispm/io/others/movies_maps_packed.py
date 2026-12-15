@@ -163,11 +163,10 @@ def _flat(prefix: str, value, out: dict) -> None:
 @register_reader
 class ForceCurveMapReader(FileReader):
     name = "Force curve map"
-    vendor = "Park Systems (PS-PPT)"
+    vendor = "Park Systems"  # (user's wish: in the Park Systems row of Help ▸ Supported File Formats)
     patterns = ("*.ps-ppt",)
     data_kind = "grid"
     experimental = True
-    listed = False
     MAGIC = b"PS-PPT/v1\n"
     FIRST_CHANNELS = ("ZHeight", "Force")   # (shown first: the curve's abscissa and force)
 

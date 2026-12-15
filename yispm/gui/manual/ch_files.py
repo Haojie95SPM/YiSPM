@@ -19,11 +19,19 @@ data are shown when they open.</p>
              """
 <p>The program reads the files of the acquisition and analysis programs of many scanning probe microscopes; the
 complete list — the software, the kind of data and the file extensions — is in <m>Help ▸ Supported file
-formats</m>.  Formats marked <i>experimental</i> were written from their documentation without enough example files
-to check every case.  Less common formats are given there only by their file extensions, under the table
-(<code>.asd</code>, <code>.bcr</code>, <code>.gsf</code>, <code>.gwy</code>, <code>.nc</code>, <code>.pxp</code>,
-<code>.ps-ppt</code>, <code>.1fl</code> / <code>.tfr</code>…): their readers are experimental too — open such files as
-any other, and check the result (sizes, units) against the software that wrote them.</p>
+formats</m>, one row per software with each of its formats on a line.  Formats marked <i>experimental</i> were written
+from their documentation without enough example files to check every case.  Less common formats are given there only by
+their file extensions, under the table (<code>.asd</code>, <code>.bcr</code>, <code>.gsf</code>, <code>.gwy</code>,
+<code>.nc</code>, <code>.pxp</code>, <code>.1fl</code> / <code>.tfr</code>…): their readers are experimental too — open
+such files as any other, and check the result (sizes, units) against the software that wrote them.</p>
+<h3>Force maps saved point by point</h3>
+<p>Some AFM programs save a force map as one text file per point (comma-separated force–distance curves, each with its
+point number and its X, Y).  Each such file opens as a force curve; to see the <b>map</b>, put the files of the map in
+one <code>.zip</code> archive (any names, folders allowed) and open the archive: it opens as a grid window — the curves
+placed by their positions (the top row at the highest Y), on a common Z axis, the points never measured left empty.
+The calibration written in the files (spring constant, deflection sensitivity) is passed to
+[[advanced.nanomechanics|Nanomechanical analysis]], unless it is the acquisition program's default of 1 (not
+calibrated): then set yours there.</p>
 <h3>Arrays and pictures</h3>
 <p>Also read as data: <b>arrays</b> saved by numerical programs — <code>.npy</code> (one array), <code>.npz</code> (several,
 each named) and <code>.mat</code> files (versions 5 to 7.2; version 7.3 files are told apart: save them as version 7) —
@@ -149,7 +157,8 @@ same options ticked are applied to the images you open (in the order Plane, Flat
 <li><b>Preview size</b>: the four grid buttons of the main tool bar, or <m>View ▸ Preview Size</m>.</li>
 <li><b>Find</b> marks on the image previews <b>where the spectroscopy data were measured</b>: a cyan cross for a
 spectrum, the line of a line spectroscopy, the box of a grid — each drawn once, on the image the file names, else on
-the image measured just before it.  Every file shown is read for this in the background.</li>
+the image measured just before it.  The marks of the files selected in the list are <b>magenta</b>, so you see
+where the spectrum you chose was measured.  Every file shown is read for this in the background.</li>
 </ul>
 <h3>Loading</h3>
 <ul>

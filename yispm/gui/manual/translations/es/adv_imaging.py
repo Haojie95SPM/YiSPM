@@ -815,11 +815,11 @@ espesor de la muestra (o use un modelo de película delgada), y compare puntas m
 ley de potencias da a la vez el módulo y la fluidez.</tip>
 """),
     'advanced.palette-gen': (
-        'e8bab7087b',
+        '354adf3837',
         'Generador de paletas de colores',
         'Crear paletas de colores a partir de una imagen de una barra de colores o de los mapas de colores de Matplotlib, y guardarlas en el formato del programa o en los de otros programas.',
         """
-<p><m>Procesamiento avanzado ▸ Generador de paletas de colores</m> (no hace falta ninguna ventana de datos; una ventana cada uno):</p>
+<p><m>Procesamiento avanzado ▸ Varios ▸ Generador de paletas de colores</m> (no hace falta ninguna ventana de datos; una ventana cada uno):</p>
 <ul>
 <li><m>… ▸ Paleta a partir de imagen</m>: una imagen de una barra de colores (PNG, TIFF, JPEG — p. ej. recortada de una figura); sus colores se leen
 a lo largo de una línea roja sobre la imagen — al principio a lo largo de su lado mayor (u horizontal / vertical), en un lugar elegido, promediados
@@ -844,11 +844,11 @@ de cerca (p. ej. jet con menos de 1.5 niveles de diferencia con 12 puntos).  La 
 </how>
 """),
     'advanced.synthetic': (
-        '573494c4fa',
+        'c142a21762',
         'Imagen sintética',
         'Cree una imagen a partir de un modelo — una red atómica (con una pared de dominio, una modulación periódica, vacantes), ondas planas, escalones, islas o protuberancias — con una inclinación y ruido: una imagen cuya respuesta se conoce, para probar las herramientas.',
         r"""
-<p><m>Procesamiento avanzado ▸ Imagen sintética</m> (no se necesita ninguna ventana de datos; una sola ventana, que
+<p><m>Procesamiento avanzado ▸ Varios ▸ Imagen sintética</m> (no se necesita ninguna ventana de datos; una sola ventana, que
 permanece abierta) crea una imagen a partir de un modelo.  La imagen y el módulo de su transformada de Fourier (escala
 logarítmica, q = 0 en el centro) siguen cada cambio; <i>Crear ventana</i> abre la imagen como ventana de imagen, con los
 ajustes que la crearon en su cabecera de archivo, y la ventana sigue abierta para la imagen siguiente.</p>
@@ -915,11 +915,11 @@ para la [[advanced.lawler-fujita]]; escalones para [[analysis.terraces]]; islas 
 para [[process.remove-lines]].</tip>
 """),
     'advanced.moire': (
-        '302b30d215',
+        '555a263674',
         'Redes de moiré',
         'Apile capas de cristales 2D, gírelas y defórmelas, y vea su moiré tal como lo mostraría un STM: el período del moiré frente al giro, los giros conmensurados y sus superceldas, sus propios materiales, series de giros como películas.',
         r"""
-<p>En <m>Procesamiento avanzado ▸ Imagen sintética</m>, el modelo <b>Red de moiré (capas giradas)</b> apila capas de cristales
+<p>En <m>Procesamiento avanzado ▸ Varios ▸ Imagen sintética</m>, el modelo <b>Red de moiré (capas giradas)</b> apila capas de cristales
 2D — dos materiales, o hasta ocho capas — y dibuja el moiré que forman: el período largo a lo largo del cual sus redes entran
 y salen de fase.</p>
 <h3>Capas</h3>
@@ -993,5 +993,78 @@ la supercelda √(3m² + 3m + 1)·a.</p>
 los átomos).  Para comparar con una medida, [[analysis.lattice]] dibuja la red de un material sobre una imagen, y el
 [[process.fft]] muestra los satélites del moiré alrededor de cada pico de Bragg, como lo hace la transformada de Fourier de
 la imagen sintética.</tip>
+"""),
+    'advanced.heterostructure': (
+        '5ba42036b8',
+        'Bordes de heteroestructuras vdW',
+        'Dibujar los bordes de los materiales 2D de un apilamiento de van der Waals sobre su imagen óptica, a partir de imágenes AFM del apilamiento (que muestran el apilamiento) y de la imagen (que muestra todo el dispositivo).',
+        """
+<p><m>Procesamiento avanzado ▸ Varios ▸ Bordes de heteroestructuras vdW</m> (una ventana, que queda abierta) contornea los
+materiales de un apilamiento — grafeno, hBN, grafito o cualquier otro — sobre su imagen óptica.  En la imagen óptica apenas
+se ve el apilamiento; en las imágenes AFM (topografía, fase, amplitud…) sí, pero en un campo más pequeño.  La herramienta
+coloca las imágenes AFM sobre la imagen a su tamaño real y encuentra cada material en ambas.</p>
+<h3>1. Imágenes AFM</h3>
+<p>Se listan los canales de las ventanas de imagen calibradas del espacio de trabajo: marque los que desea usar — varios
+canales de un barrido, varios barridos.  Se toman tal como están procesados en sus ventanas (nivélelos allí primero:
+[[process.plane]]), o tal como se registraron.  El elegido en la lista se muestra debajo de ella.</p>
+<h3>2. Imagen óptica</h3>
+<ul>
+<li><i>Abrir imagen…</i> (PNG, JPEG, TIFF, BMP…), o una imagen ya abierta en el espacio de trabajo — una que muestre todo
+el dispositivo: se muestra en sus colores naturales.  Las imágenes de más de 4 megapíxeles se reducen primero.</li>
+<li><b>Los marcos AFM se encuentran en ella de inmediato</b> (<i>Alinear automáticamente</i>): sus bordes se comparan con los
+de la imagen en todos los ángulos (± el intervalo de ángulos; 180°: una vuelta entera) y todos los tamaños, y los tamaños
+reales de los marcos dan la <b>calibración</b> de la imagen (nm por píxel) — no hay nada que escribir.  Los barridos de una
+misma sesión comparten el ángulo y la calibración, cada uno en su propio lugar (la platina se movió entre ellos);
+<i>Mover juntos</i> (activado cuando los barridos tienen sus propios desplazamientos del escáner) conserva en cambio sus
+posiciones relativas.  La calibración encontrada se recuerda para las imágenes del mismo tamaño y se prueba primero la
+próxima vez.  <i>Siguiente coincidencia</i>: la siguiente suposición.  Una calibración conocida — escrita, o con <i>Medir
+barra de escala</i> (haga clic en ambos extremos de la barra de escala de la imagen y escriba su longitud) — se conserva
+con <i>Fija</i>.</li>
+<li><b>Ajustar</b> si hace falta: arrastre el asa redonda (mueve el marco) o la cuadrada (lo gira, y lo escala cuando la
+calibración no está fija), escriba el ángulo, o use <i>Pares de puntos</i> (haga clic en un punto de una imagen AFM y luego
+en el mismo punto de la imagen: dos pares o más).  La imagen elegida se muestra sobre la imagen óptica (el deslizador:
+cuánto se ve de ella); <i>Reflejada</i>: una cámara que refleja la imagen.</li>
+<li><b>Contactos metálicos</b>: los electrodos de oro pueden excluirse — hallados por su color, o por el color elegido sobre
+ellos — de los materiales encontrados en la imagen.</li>
+</ul>
+<h3>3. Resultado</h3>
+<ul>
+<li><b>Materiales</b>: elija uno en la tabla (o <i>Añadir material</i>) y haga clic sobre él en una imagen AFM — y en la
+imagen donde las imágenes AFM no llegan y se puede ver.  Cada punto añade los píxeles conectados a él cuyos valores están
+dentro de la tolerancia (AFM: % del intervalo de cada canal marcado; imagen: diferencia de color ΔE); un clic derecho elimina
+el punto más cercano.  <i>Rellenar huecos</i>, <i>Suavidad</i>, <i>Simplificar</i> y <i>Parte más pequeña</i> limpian el
+contorno.</li>
+<li><b>Líneas</b>: el color, el grosor y el estilo (continua, guiones, puntos, guion punto…) de cada material, dibujado o no,
+en la leyenda o no; la esquina de la leyenda, el tamaño del texto y el recuadro.</li>
+<li><b>Ajustar a mano</b>: <i>Editar puntos</i> — arrastre un punto, haga doble clic en un lado para añadir uno, clic derecho
+en un punto (o <k>Delete</k>) para eliminarlo; <i>Dibujar a mano</i> — haga clic en las esquinas de un contorno nuevo, doble
+clic (o <k>Enter</k>) para cerrarlo, <k>Esc</k> para abandonarlo.  <i>Deshacer</i> (<k>Ctrl+Z</k>) revierte un cambio.  Un
+material cambiado a mano ya no se redibuja a partir de sus puntos hasta que cambien sus puntos o sus ajustes.</li>
+<li><i>Crear ventana</i> abre la imagen a su tamaño real (su barra de escala la mide) con los contornos y la leyenda, en una
+ventana del espacio de trabajo: <i>Colores naturales</i> (desactivado: un canal en el mapa de colores); <i>Contornos…</i>
+cambia su estilo y los ajusta.  Se guardan con la ventana, siguen un zoom y se dibujan en sus copias e imágenes guardadas
+([[files.save-as]]).</li>
+</ul>
+<how>
+<p><b>Colocación</b>: una semejanza de las coordenadas del escáner (metros) a los píxeles de la imagen — la calibración, un
+ángulo, una posición, quizá reflejada —; cada marco conserva su tamaño, su desplazamiento y su ángulo de barrido.  <b>Pares
+de puntos</b>: la semejanza de mínimos cuadrados (dos pares la fijan; los barridos colocados por separado comparten el
+ángulo y la calibración).  <b>Alinear automáticamente</b>: los bordes (el módulo del gradiente suavizado) de la topografía
+AFM tal como se registró — sin las líneas no barridas; sin los desplazamientos de las líneas de barrido, la curvatura del
+escáner, las partículas ni los saltos de línea — y de la imagen (sus colores en CIE L*a*b*), comparados mediante una
+correlación cruzada normalizada con máscaras en todas las posiciones a la vez (transformadas de Fourier), para cada ángulo
+y cada calibración que hace que los marcos ocupen del 8 al 100 % del lado menor de la imagen (pasos del 12 %): primero en
+píxeles gruesos, luego las mejores coincidencias de cada calibración comprobadas en píxeles más finos con todos los
+barridos, y las mejores de ellas refinadas hasta los píxeles de la imagen.  La puntuación es esa correlación (−1…1; por
+encima de unos 0.4, una buena coincidencia).</p>
+<p><b>Regiones</b>: desde cada punto, los píxeles conectados a él (a lo largo de X e Y) cuyas características están dentro de
+la tolerancia de las del punto (la media de los 3 × 3 píxeles a su alrededor) — los canales AFM marcados, cada uno escalado
+a su intervalo del 1–99 %, o los colores de la imagen en L*a*b* (ΔE: su distancia) —, suavizadas (apertura y cierre),
+huecos rellenos, partes pequeñas excluidas.  <b>Contorno</b>: dentro de la huella de cada marco AFM donde se eligió el
+material cuenta su región AFM, en otros lugares su región de la imagen; ambas se ponen en una rejilla tan fina como los
+píxeles AFM, se contornean a media altura (marching squares) y se simplifican (Douglas–Peucker).</p>
+</how>
+<tip>Marque la topografía de cada barrido (es lo que se compara con la imagen), y canales que difieran entre los materiales (la fase suele mostrar el grafeno sobre hBN mejor que la topografía) — nivelados en sus ventanas para los materiales.  Dentro de un marco AFM decide la imagen AFM: donde un material continúa fuera del marco,
+elíjalo también en la imagen, o prolongue su contorno a mano.</tip>
 """),
 }

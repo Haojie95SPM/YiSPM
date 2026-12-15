@@ -16,6 +16,10 @@ drawn over an image, to compare its atoms (or a superstructure, a moiré…) wit
 * The lattices are kept with the window (sessions, copies of the window) and drawn in its copies and saved pictures,
   as its scale bar and texts; their handles are not.  Restored only on the same frame of the image (a zoom or another
   calibration of it: not).
+* A lattice made by the 2D FFT's Snap lattice keeps its **Bragg peaks** (:attr:`LatticeSettings.bragg`: their indices
+  on the reciprocal vectors of V1, V2 and their colours, user's wish): the **rows of atoms** of each — the lines
+  perpendicular to it through the sites, its period λ = 1/|k| apart — are drawn in its colour (Bragg rows), and follow
+  the lattice when it is moved, resized or turned.
 
 Correcting the image's distortion with a lattice (WSxM's Correct) is not done here (yet).
 
@@ -69,6 +73,7 @@ COLOURS = ((0, 230, 0), (0, 0, 0), (255, 255, 255), (230, 30, 30), (20, 110, 255
 LOOKS = {"none": "None", "maximum": "Maximum", "minimum": "Minimum"}  # Find: where a handle let go is held
 V1_COLOUR, V2_COLOUR = (230, 30, 30), (20, 110, 255)
 MAX_SITES = 40000  # sites drawn at most (more: "too dense" — a lattice constant much smaller than the image)
+MAX_ROWS = 4000    # Bragg rows: the rows of one peak drawn at most (more: none of them)
 Z_VALUE = 12       # over the map, under its scale bar and texts
 HANDLE_Z = 45      # the handles over everything (Measure data's points: 42)
 GRAB_PIXELS = 6    # a drag this near a line or a dot (in pixels) takes the lattice
@@ -100,6 +105,10 @@ class LatticeSettings:
     look: str = "none"       # Find: a handle let go held on the "maximum" / "minimum" near it
     look_radius: int = 5     # … within this many pixels of the image
     material: str = ""       # the material the values come from ("": one's own)
+    # the Bragg peaks it was made from (2D FFT ▸ Snap lattice): (h, k, colour) — the peak h V1* + k V2* (V1*, V2*: the
+    # reciprocal vectors of V1, V2; h, k whole numbers) and its colour; ``rows``: their rows of atoms drawn
+    bragg: list[tuple[int, int, tuple[int, int, int]]] = dataclasses.field(default_factory=list)
+    rows: bool = True
 
     # -- the lattice
     def angle(self) -> float:
@@ -146,11 +155,46 @@ class LatticeSettings:
         area = self.cell_area()
         return len(self.basis()) / area if area > 0 else math.nan
 
+    def reciprocal_xy(self) -> tuple[np.ndarray, np.ndarray] | None:
+        """V1*, V2*: Vi* · Vj = 1 if i = j, else 0 (1/axis units; None: V1 and V2 along one line)."""
+        v1, v2 = self.vectors_xy()
+        try:
+            inverse = np.linalg.inv(np.column_stack([v1, v2]))
+        except np.linalg.LinAlgError:
+            return None
+        return (inverse[0], inverse[1]) if np.all(np.isfinite(inverse)) else None
+
+    def bragg_vectors(self) -> list[tuple[np.ndarray, tuple[int, int, int]]]:
+        """The Bragg peaks of :attr:`bragg` as wave vectors k = h V1* + k V2* (1/axis units), with their colours."""
+        star = self.reciprocal_xy()
+        if star is None:
+            return []
+        return [(h * star[0] + k * star[1], colour) for h, k, colour in self.bragg]
+
     # -- saved
     def to_dict(self) -> dict:
         data = dataclasses.asdict(self)
         data["colour"] = list(self.colour)
+        data["bragg"] = [[int(h), int(k), [int(v) for v in colour]] for h, k, colour in self.bragg]
         return data
+
+    @staticmethod
+    def _colour(value) -> tuple[int, int, int] | None:
+        colour = tuple(int(min(255, max(0, int(v)))) for v in value)[:3]
+        return colour if len(colour) == 3 else None
+
+    @classmethod
+    def _bragg(cls, value) -> list[tuple[int, int, tuple[int, int, int]]]:
+        """:attr:`bragg` as saved: the peaks that make sense kept (whole indices, not both 0; a colour)."""
+        peaks = []
+        for entry in value:
+            try:
+                h, k, colour = int(entry[0]), int(entry[1]), cls._colour(entry[2])
+            except (TypeError, ValueError, IndexError):
+                continue
+            if colour is not None and (h, k) != (0, 0):
+                peaks.append((h, k, colour))
+        return peaks
 
     @classmethod
     def from_dict(cls, data: dict | None) -> "LatticeSettings":
@@ -163,9 +207,11 @@ class LatticeSettings:
             default = getattr(settings, key)
             try:
                 if key == "colour":
-                    value = tuple(int(min(255, max(0, int(v)))) for v in value)[:3]
-                    if len(value) != 3:
+                    value = cls._colour(value)
+                    if value is None:
                         continue
+                elif key == "bragg":
+                    value = cls._bragg(value)
                 elif isinstance(default, bool):
                     value = bool(value)
                 elif isinstance(default, int):
@@ -208,16 +254,41 @@ class LatticeSettings:
 @dataclasses.dataclass
 class LatticeGeometry:
     """The sites (N × 2, axis units), the sublattice of each (its site in the cell) and the lines (M × 2 × 2) of a
-    lattice; ``too_dense``: more than :data:`MAX_SITES` sites (none drawn)."""
+    lattice; ``too_dense``: more than :data:`MAX_SITES` sites (none drawn); ``rows``: the rows of atoms of each of its
+    Bragg peaks (:attr:`LatticeSettings.bragg`) — (their colour, their segments M × 2 × 2)."""
 
     sites: np.ndarray
     sublattice: np.ndarray
     segments: np.ndarray
     too_dense: bool = False
+    rows: list[tuple[tuple[int, int, int], np.ndarray]] = dataclasses.field(default_factory=list)
 
 
 def _empty(too_dense: bool = False) -> LatticeGeometry:
     return LatticeGeometry(np.zeros((0, 2)), np.zeros(0, dtype=int), np.zeros((0, 2, 2)), too_dense)
+
+
+def lines_across(polygon: np.ndarray, normal: np.ndarray, offset: float) -> np.ndarray:
+    """The segments (M × 2 × 2) of the lines normal · r = offset + n, n every whole number, across the convex
+    ``polygon`` (its corners in order, P × 2) — none when more than :data:`MAX_ROWS` would cross it."""
+    values = polygon @ normal - offset
+    if not np.all(np.isfinite(values)) or not np.any(normal):
+        return np.zeros((0, 2, 2))
+    low, high = math.ceil(values.min() - 1e-9), math.floor(values.max() + 1e-9)
+    if high < low or high - low >= MAX_ROWS:
+        return np.zeros((0, 2, 2))
+    n = np.arange(low, high + 1, dtype=float)
+    start, end = polygon, np.roll(polygon, -1, axis=0)
+    first, last = values, np.roll(values, -1)
+    with np.errstate(divide="ignore", invalid="ignore"):  # (an edge along the lines: crossed by none)
+        t = (n[None, :] - first[:, None]) / (last - first)[:, None]  # (edges × lines: where each line crosses each edge)
+    crossed = np.isfinite(t) & (t >= -1e-12) & (t <= 1 + 1e-12)
+    points = start[:, None, :] + np.clip(np.nan_to_num(t), 0, 1)[..., None] * (end - start)[:, None, :]
+    along = points @ np.array([-normal[1], normal[0]])
+    lines = np.arange(n.size)
+    ends = np.stack([points[np.argmin(np.where(crossed, along, np.inf), axis=0), lines],
+                     points[np.argmax(np.where(crossed, along, -np.inf), axis=0), lines]], axis=1)
+    return ends[crossed.any(axis=0)]
 
 
 def lattice_geometry(settings: LatticeSettings, extent: tuple[float, float, float, float]) -> LatticeGeometry:
@@ -268,7 +339,12 @@ def lattice_geometry(settings: LatticeSettings, extent: tuple[float, float, floa
         if len(segments):
             ends_in = np.all((segments >= low) & (segments <= high), axis=2)
             segments = segments[ends_in.any(axis=1)]
-    return LatticeGeometry(sites, sublattice, segments)
+        area = np.array([low, (high[0], low[1]), high, (low[0], high[1])])
+    else:  # (the patch of the sites drawn)
+        area = centre + np.array([(i0, j0), (i1, j0), (i1, j1), (i0, j1)], dtype=float) @ matrix.T
+    # the rows of atoms of each Bragg peak k: the lines k · (r − centre) = n through the sites, 1/|k| apart
+    rows = [(colour, lines_across(area, k, float(k @ centre))) for k, colour in settings.bragg_vectors()]
+    return LatticeGeometry(sites, sublattice, segments, rows=rows)
 
 
 def find_extremum(data: np.ndarray, row: float, col: float, look: str, radius: int) -> tuple[float, float] | None:
@@ -354,6 +430,17 @@ def paint_lattice(painter: QtGui.QPainter, settings: LatticeSettings, geometry: 
     pen = QtGui.QPen(colour, width)
     pen.setCapStyle(QtCore.Qt.PenCapStyle.FlatCap)
     painter.setBrush(QtCore.Qt.BrushStyle.NoBrush)
+    if settings.rows:  # (under the sites; each peak's rows in its colour, a dark edge seen on any image)
+        for row_colour, segments in geometry.rows:
+            if not len(segments):
+                continue
+            points = _mapped(transform, segments.reshape(-1, 2))
+            path = pg.arrayToQPath(points[:, 0], points[:, 1], connect="pairs")
+            for row_pen in (QtGui.QPen(QtGui.QColor(0, 0, 0, 150), width + 1.5 * scale),
+                            QtGui.QPen(QtGui.QColor(*row_colour), width)):
+                row_pen.setCapStyle(QtCore.Qt.PenCapStyle.FlatCap)
+                painter.setPen(row_pen)
+                painter.drawPath(path)
     if settings.lines and len(geometry.segments):
         points = _mapped(transform, geometry.segments.reshape(-1, 2))
         painter.setPen(pen)
@@ -901,6 +988,13 @@ class LatticeDialog(QtWidgets.QDialog):
         self.check_vectors = QtWidgets.QCheckBox("Vectors")
         self.check_vectors.setToolTip("V1 (red) and V2 (blue) from the centre, also in copies (while this window is "
                                       "open they show anyway)")
+        self.check_rows = QtWidgets.QCheckBox("Bragg rows")
+        self.check_rows.setToolTip("The rows of atoms of each Bragg peak the lattice was made from (2D FFT ▸ Snap "
+                                   "lattice), in the colour of its circle there: perpendicular to the peak, its period "
+                                   "λ apart")
+        self.rows_info = QtWidgets.QLabel()  # (the periods of the Bragg rows, in their colours)
+        self.rows_info.setWordWrap(True)
+        self.rows_info.setTextFormat(QtCore.Qt.TextFormat.RichText)
         self.check_shown = QtWidgets.QCheckBox("Show")
         self.check_shown.setToolTip("The lattice on the image (unticked: hidden, not removed)")
         self.btn_colour = QtWidgets.QToolButton()
@@ -928,10 +1022,11 @@ class LatticeDialog(QtWidgets.QDialog):
         draw.addLayout(size_row, 0, 0, 1, 2)
         shapes = QtWidgets.QHBoxLayout()
         for widget in (self.check_circles, self.spin_circle, self.check_dots, self.check_lines, self.check_cell,
-                       self.check_vectors):
+                       self.check_vectors, self.check_rows):
             shapes.addWidget(widget)
         shapes.addStretch(1)
         draw.addLayout(shapes, 1, 0, 1, 2)
+        draw.addWidget(self.rows_info, 3, 0, 1, 2)
         colours = QtWidgets.QHBoxLayout()
         colours.addWidget(QtWidgets.QLabel("Colour:"))
         colours.addWidget(self.btn_colour)
@@ -1005,7 +1100,7 @@ class LatticeDialog(QtWidgets.QDialog):
                        self.spin_cells, self.spin_circle, self.spin_width, self.spin_look):
             widget.valueChanged.connect(self._changed)
         for widget in (self.radio_cells, self.radio_whole, self.check_circles, self.check_dots, self.check_lines,
-                       self.check_cell, self.check_vectors, self.check_shown):
+                       self.check_cell, self.check_vectors, self.check_rows, self.check_shown):
             widget.toggled.connect(self._changed)
         self.layers.changed.connect(self._show)
         self._chosen_item()
@@ -1085,6 +1180,8 @@ class LatticeDialog(QtWidgets.QDialog):
             self.check_lines.setChecked(s.lines)
             self.check_cell.setChecked(s.cell)
             self.check_vectors.setChecked(s.vectors)
+            self.check_rows.setChecked(s.rows)
+            self.check_rows.setVisible(bool(s.bragg))
             self.check_shown.setChecked(s.shown)
             self.btn_colour.setIcon(_colour_icon(s.colour))
             self.spin_width.setValue(s.width)
@@ -1097,6 +1194,20 @@ class LatticeDialog(QtWidgets.QDialog):
         finally:
             self._busy = busy
         self.info.setText(self.info_text(s))
+        self.rows_info.setText(self.rows_text(s))
+        self.rows_info.setVisible(bool(s.bragg))
+
+    def rows_text(self, s: LatticeSettings) -> str:
+        """The Bragg rows of the lattice (rich text): each peak's colour and the distance between its rows, λ = 1/|k|
+        — as the lattice is now (resized: they follow)."""
+        parts = []
+        for k, colour in s.bragg_vectors():
+            size = float(np.hypot(*k))
+            if size <= 0:
+                continue
+            swatch = f'<span style="background-color: rgb{tuple(colour)};">&nbsp;&nbsp;&nbsp;&nbsp;</span>'
+            parts.append(f"{swatch}&nbsp;λ = {1.0 / size / self.factor:.4g} {self.unit}")
+        return "Bragg rows: " + "&nbsp;&nbsp;&nbsp;".join(parts) if parts else ""
 
     def info_text(self, s: LatticeSettings) -> str:
         """The lattice in numbers: its nearest-neighbour distance, cell, density of sites."""
@@ -1150,6 +1261,7 @@ class LatticeDialog(QtWidgets.QDialog):
         s.lines = self.check_lines.isChecked()
         s.cell = self.check_cell.isChecked()
         s.vectors = self.check_vectors.isChecked()
+        s.rows = self.check_rows.isChecked()
         s.shown = self.check_shown.isChecked()
         s.width = self.spin_width.value()
         s.look = self.combo_look.currentData()
