@@ -3895,7 +3895,9 @@ which only the repository's administrators can download.
     `/private/var/...`, and neither Windows nor macOS tells capitals apart in file names (Linux does);
   * the mouse aimed inside a pixel, never on its edge (the screen's whole pixels fall on either side of it), at the
     window as laid out (the events handled first: `settle()`) — the Mac's fonts give axes and panels other sizes,
-    some of a fraction of a pixel; sizes compared within a pixel, pictures by the pixels clearly drawn;
+    some of a fraction of a pixel; what follows from where the mouse was compared within a screen pixel
+    (`plot.vb.viewPixelSize()`: up to half of one beside the place aimed at), sizes within a pixel, pictures by the
+    pixels clearly drawn;
   * a local server's name short: on macOS and Linux it is a socket file in the temporary folder, its whole path at most
     104 bytes;
   * a copy to the clipboard caught before it gets there (`tests/capture.py`: Windows' metafile, macOS' PDF on the

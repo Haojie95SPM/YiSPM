@@ -127,10 +127,6 @@ notes, then under the new version's heading.
 
 First public release.
 
-<!-- Last checked by Claude Code: 2026-12-15 (version 1.1 released: every program change since 1.0 has its line above; the
-     repository made ready for two authors on Windows and macOS — tests, checks and settings only, nothing users see —
-     and the Mac application built by build_exe.py on a Mac and by GitHub for each release; then the tests made to
-     pass on GitHub's quicker computers — a test's drags no longer lost — and their failures shown as annotations of
-     the run: tests only, nothing users see; 2026-12-16: the tests made to pass on macOS too — their first run on a
-     Mac — with three program fixes, put in 1.1 at the author's wish (1.1 announced): Unreleased starts again
-     empty) -->
+<!-- Last checked by Claude Code: 2026-12-16 (version 1.1: every program change since 1.0 has its line above — the
+     three fixes of the first test runs on macOS put in 1.1 at the author's wish, Unreleased empty again; since then
+     the tests only, made to pass on Windows and macOS alike: nothing users see) -->

@@ -211,7 +211,10 @@ class SelectionTests(unittest.TestCase):
         rect = again._rect
         self.assertAlmostEqual(rect.width(), rect.height(), delta=1e-13)   # a square...
         self.assertAlmostEqual(rect.top(), 0.0, delta=0.05e-10)            # ...down to the image's bottom edge
-        self.assertAlmostEqual(rect.width(), 9.8e-10, delta=0.05e-10)
+        # (the room left below the press: within a screen pixel — the press is at whole screen pixels, up to half of
+        # one beside the place aimed at, which in pixels of the image depends on the screen's layout)
+        _screen_x, screen_y = self.plot.plot.vb.viewPixelSize()
+        self.assertAlmostEqual(rect.width(), 9.8e-10, delta=screen_y)
         send(self.plot, QtCore.QEvent.Type.MouseButtonRelease, *at(58, 32))
         self.assertEqual(finished[-1][0][1][:2], [30, 40])                 # rows 30…39
         self.assertNotEqual(viewport.cursor().shape(), QtCore.Qt.CursorShape.BlankCursor)
