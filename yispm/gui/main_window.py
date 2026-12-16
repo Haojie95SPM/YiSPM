@@ -4827,10 +4827,13 @@ class MainWindow(QtWidgets.QMainWindow):
         window.setAttribute(QtCore.Qt.WidgetAttribute.WA_DeleteOnClose)
         window.destroyed.connect(lambda _=None, w=window: self._on_browser_closed(w))
         area = self.mdi.viewport().size()
-        width, height = min(1100, area.width() - 20), min(700, area.height() - 20)
-        step = 28 * len(self.browser_windows)  # the next browsers a little lower and to the right
-        if step + width > area.width() or step + height > area.height():
+        # The next browsers a little lower and to the right (the last one's title bar still seen): a little smaller in a
+        # workspace too small for their size there — not exactly on the last one, as they were then — and back at the
+        # corner only when no room is left for another step
+        step = 28 * len(self.browser_windows)
+        if step and (area.width() - 20 - step < 480 or area.height() - 20 - step < 320):
             step = 0
+        width, height = min(1100, area.width() - 20 - step), min(700, area.height() - 20 - step)
         window.resize(width, height)
         window.move(step, step)
         self.browser_windows.append(window)

@@ -66,6 +66,12 @@ def spectrum(name: str, x, y, unit: str = "S", direction: str = "") -> SpectrumD
                         channels=[Channel(name="dIdV", unit=unit, data=np.asarray(y, float), direction=direction)])
 
 
+def settle() -> None:
+    """The events waiting handled, a few times over: what was changed just before laid out (the windows as shown)."""
+    for _ in range(3):
+        APP.processEvents()
+
+
 def gate_dataset(gates, points: int = 41) -> GridData:
     v = np.linspace(-1.0, 1.0, points)
     gates = np.asarray(gates, dtype=float)
@@ -396,15 +402,17 @@ class GateWindowTests(_Windows):
 
     @staticmethod
     def click_map(w, x: float, y: float, button) -> None:
-        """A click on the map at (x, y) in axis units, as the mouse makes it (moved there first: hover)."""
+        """A click on the map at (x, y) in axis units, as the mouse makes it (moved there first: hover) — on the map as
+        it is drawn when each event comes: what was changed just before (a legend, a title) laid out first, as it is
+        on the screen before the user can click (with other fonts — macOS' — the map may still move then)."""
         plot = w.map
-        point = plot.mapFromScene(plot.plot.vb.mapViewToScene(QtCore.QPointF(x, y)))
-        point = QtCore.QPointF(point)
         viewport = plot.viewport()
+        settle()
         for kind, pressed, held in ((QtCore.QEvent.Type.MouseMove, QtCore.Qt.MouseButton.NoButton,
                                      QtCore.Qt.MouseButton.NoButton),
                                     (QtCore.QEvent.Type.MouseButtonPress, button, button),
                                     (QtCore.QEvent.Type.MouseButtonRelease, button, QtCore.Qt.MouseButton.NoButton)):
+            point = QtCore.QPointF(plot.mapFromScene(plot.plot.vb.mapViewToScene(QtCore.QPointF(x, y))))
             QtWidgets.QApplication.sendEvent(viewport, QtGui.QMouseEvent(
                 kind, point, viewport.mapToGlobal(point.toPoint()).toPointF(), pressed, held,
                 QtCore.Qt.KeyboardModifier.NoModifier))
@@ -414,8 +422,10 @@ class GateWindowTests(_Windows):
 
     @staticmethod
     def drag_map(w, start: tuple[float, float], end: tuple[float, float]) -> None:
-        """A drag on the map with the left button from ``start`` to ``end`` (axis units), as the mouse makes it."""
+        """A drag on the map with the left button from ``start`` to ``end`` (axis units), as the mouse makes it (on the
+        map laid out first: see :meth:`click_map`)."""
         plot, viewport = w.map, w.map.viewport()
+        settle()
         left, none = QtCore.Qt.MouseButton.LeftButton, QtCore.Qt.MouseButton.NoButton
 
         def at(x, y):

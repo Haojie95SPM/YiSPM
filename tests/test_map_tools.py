@@ -288,7 +288,10 @@ class MainWindowTests(unittest.TestCase):
                     self.assertIs(main.mdi.activeSubWindow(), window)
                     self.assertEqual(getattr(widget, "view_mode", "2d"), "2d")
                     plot = widget.map_plot()
-                    shown = plot.mapFromScene(plot.image.sceneBoundingRect()).boundingRect()
+                    # (the part of the map shown: the image inside the plot area — on a screen with other fonts,
+                    # macOS', the image may reach beyond it)
+                    visible = plot.image.sceneBoundingRect().intersected(plot.plot.vb.sceneBoundingRect())
+                    shown = plot.mapFromScene(visible).boundingRect()
                     on_screen = QtCore.QRect(plot.viewport().mapToGlobal(shown.topLeft()), shown.size())
                     self.assertEqual(len(moved), 1)
                     self.assertTrue(on_screen.contains(moved[0]))

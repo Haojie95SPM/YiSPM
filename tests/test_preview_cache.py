@@ -137,8 +137,21 @@ class CacheTests(_Base):
             os.utime(file, (stamp, stamp))
         sizes = [file.stat().st_size for file in files]
         self.cache.max_bytes = sum(sizes) - 1                          # one byte too many
-        self.assertEqual(self.cache.trim(), 1)
+        oldest = files[0].read_bytes()
+        with mock.patch.object(pc, "TRIM_TO", 1.0):                   # (down to the limit itself: one goes)
+            self.assertEqual(self.cache.trim(), 1)
         self.assertEqual([file.exists() for file in files], [False, True, True])
+        # Down to 90 % of the limit, as the program trims: as many as that takes — always the ones used longest ago
+        # (how many: the sizes of the pictures, which differ with each system's fonts and drawing)
+        files[0].write_bytes(oldest)                                   # (the one removed, back)
+        for age, file in zip((300, 200, 100), files):
+            stamp = time.time() - age
+            os.utime(file, (stamp, stamp))
+        removed = self.cache.trim()
+        self.assertGreaterEqual(removed, 1)
+        self.assertEqual([file.exists() for file in files], [False] * removed + [True] * (3 - removed))
+        left = sum(size for size, file in zip(sizes, files) if file.exists())
+        self.assertLessEqual(left, pc.TRIM_TO * self.cache.max_bytes)
 
     def test_the_browser_keeps_its_previews(self):
         panel = PreviewPanel()
@@ -181,9 +194,12 @@ class ScannerTests(_Base):
                                  else ["scan.sxm", "curve.dat"]})
 
     def test_files_kept_only_online_are_left_out(self):
-        self.assertTrue(pc.online_only(types.SimpleNamespace(st_file_attributes=0x00400000)))  # recall on access
-        self.assertFalse(pc.online_only(types.SimpleNamespace(st_file_attributes=0x20)))       # archive: on disk
-        self.assertFalse(pc.online_only(types.SimpleNamespace()))                               # (not Windows)
+        windows = "win32"
+        self.assertTrue(pc.online_only(types.SimpleNamespace(st_file_attributes=0x00400000), windows))  # recall on
+        self.assertFalse(pc.online_only(types.SimpleNamespace(st_file_attributes=0x20), windows))  # access; archive
+        self.assertTrue(pc.online_only(types.SimpleNamespace(st_flags=pc.SF_DATALESS), "darwin"))  # iCloud Drive...
+        self.assertFalse(pc.online_only(types.SimpleNamespace(st_flags=0), "darwin"))
+        self.assertFalse(pc.online_only(os.stat(self.image)))                                   # (on this disk)
         online = lambda info: info.st_size == self.image.stat().st_size  # noqa: E731 (the scan as if online only)
         with mock.patch.object(pc, "online_only", side_effect=online):
             names = [p.name for p, _ in pc.files_to_scan(self.settings(), SUPPORTED)]

@@ -1267,7 +1267,9 @@ class ImagePlot(pg.GraphicsLayoutWidget):
         self._fit_plot_area()
         free_w, free_h = self._plot_room()
         box_w, box_h = self._image_box(*wanted)  # (the image's own proportions, at its size)
-        need_w, need_h = round(box_w - free_w), round(box_h - free_h)
+        # Whole pixels, rounded up: the room at least the image (fonts of fractional widths — macOS' — leave a room of
+        # a fraction of a pixel too small, which rounded to the nearest pixel stayed so: the image then drawn smaller)
+        need_w, need_h = math.ceil(box_w - free_w - 0.01), math.ceil(box_h - free_h - 0.01)
         if need_w == 0 and need_h == 0:
             return
         splitters = []  # (each splitter between the map and the window: the map's pane takes the change)

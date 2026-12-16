@@ -141,6 +141,22 @@ class WindowMenuTests(_Main):
 
 
 class SeveralBrowsersTests(_Main):
+    def test_next_browsers_seen_in_a_small_workspace(self):
+        """A new browser a little lower and to the right of the last one, inside the workspace — in a small main window
+        too (it then covered the last one exactly)."""
+        main = self.main
+        main.resize(900, 640)
+        APP.processEvents()
+        area = main.mdi.viewport().size()
+        main.act_browser.trigger()
+        main.act_browser.trigger()
+        APP.processEvents()
+        second, third = main.browser_windows[1:3]
+        self.assertEqual((second.pos(), third.pos()), (QtCore.QPoint(28, 28), QtCore.QPoint(56, 56)))
+        for window in (second, third):
+            self.assertLessEqual(window.geometry().right(), area.width())
+            self.assertLessEqual(window.geometry().bottom(), area.height())
+
     def test_several_browsers_each_in_its_folder(self):
         main = self.main
         self.assertEqual(len(main.browser_windows), 1)                    # opened at start

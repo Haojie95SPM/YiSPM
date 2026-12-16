@@ -114,6 +114,15 @@ notes, then under the new version's heading.
 - *Process ▸ Measure Data*: the bottom line gives the most wanted values first — distance, angle (or the slope),
   ΔX, ΔY, ΔZ, then P1 and P2 — more closely spaced and without the "Measure:" prefix.
 
+### Fixed
+
+- *Image drawn settings ▸ Image size*: the image gets exactly the size typed — on macOS it could be drawn up to a
+  pixel smaller.
+- *Help ▸ User manual* (macOS): the pages listing every menu item and tool show their ⌘ keyboard shortcuts (they were
+  left out).
+- *File ▸ Data Browser*: in a small main window too, a new browser opens a little lower and to the right of the last
+  one (it covered it exactly).
+
 ## 1.0 — 2026-12-10
 
 First public release.
@@ -122,4 +131,6 @@ First public release.
      repository made ready for two authors on Windows and macOS — tests, checks and settings only, nothing users see —
      and the Mac application built by build_exe.py on a Mac and by GitHub for each release; then the tests made to
      pass on GitHub's quicker computers — a test's drags no longer lost — and their failures shown as annotations of
-     the run: tests only, nothing users see) -->
+     the run: tests only, nothing users see; 2026-12-16: the tests made to pass on macOS too — their first run on a
+     Mac — with three program fixes, put in 1.1 at the author's wish (1.1 announced): Unreleased starts again
+     empty) -->

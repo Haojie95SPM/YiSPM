@@ -117,7 +117,9 @@ class SyntheticSessionTests(unittest.TestCase):
         self.assertEqual([(v.number, v.section, v.name) for v in session.views],
                          [(0, "Images", "scan.stp"), (1, "Images", "scan1.stp"), (2, "Spectroscopy", "curve.cur"),
                           (3, "Images", "gone.stp")])
-        self.assertEqual(session.views[1].path, self.files / "Scan1.STP")   # whatever the case of the letters
+        # whatever the case of the letters — the file itself (Windows and macOS find it by the name as written,
+        # their file names not telling capitals apart; Linux by searching the folder)
+        self.assertTrue(session.views[1].path.samefile(self.files / "Scan1.STP"))
         self.assertEqual(session.missing, ["gone.stp"])
         self.assertEqual(session.views[0].placement.geometry, (10, 20, 400, 360))
         self.assertTrue(session.views[1].placement.maximized)

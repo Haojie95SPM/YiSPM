@@ -117,8 +117,9 @@ class FigureTextTests(unittest.TestCase):
             results.append(json.loads(done.stdout.strip().splitlines()[-1]))
         windows, mac = results
         self.assertEqual((windows["dpi"], mac["dpi"]), (96.0, 72.0))
-        self.assertEqual(windows["pixels"], 12.0)                     # 9 pt = 12 px...
-        self.assertEqual(mac["pixels"], 12.0)                         # ...on macOS too (9 px before)
+        self.assertAlmostEqual(mac["pixels"], windows["pixels"])      # 9 pt: as high at 72 dpi as at 96 (¾ before)
+        if sys.platform == "win32":
+            self.assertEqual(windows["pixels"], 12.0)                 # (9 pt = 12 px: Arial's height on Windows)
         self.assertEqual(mac["font_sizes"], windows["font_sizes"])
         self.assertEqual(mac["size"], windows["size"])                # the same size in mm
         self.assertEqual(mac["box"], windows["box"])                  # the same PDF page
@@ -149,9 +150,12 @@ class KeyTests(unittest.TestCase):
         self.addCleanup(window.deleteLater)
         self.assertEqual([k.toString() for k in window._delete_key.keys()],
                          [k.toString() for k in portable.delete_keys()])
-        self.assertEqual(window.act_copy_vector.text(), "Copy Enhanced &Metafile")       # Windows: as before
-        self.assertIn("(Enhanced Metafile)", window.act_copy_vector.statusTip())
-        self.assertEqual(window.act_representation.menuRole(), QtGui.QAction.MenuRole.TextHeuristicRole)
+        if portable.ADAPTED_TEXTS:  # (macOS, Linux: shown with the system's name, the English kept for the program)
+            self.assertEqual(window.act_copy_vector.text(), "Copy &Vector Graphics")
+        else:
+            self.assertEqual(window.act_copy_vector.text(), "Copy Enhanced &Metafile")   # Windows: as before
+            self.assertIn("(Enhanced Metafile)", window.act_copy_vector.statusTip())
+            self.assertEqual(window.act_representation.menuRole(), QtGui.QAction.MenuRole.TextHeuristicRole)
 
 
 class ShownTextTests(unittest.TestCase):
@@ -328,6 +332,7 @@ class PlacesTests(unittest.TestCase):
         self.assertTrue(all("\\" not in path for path, _name, _kind in found))
         self.assertTrue(found[1][0].endswith("/media/ana/Data 2"))
 
+    @unittest.skipUnless(sys.platform == "win32", "the drives of Windows")
     def test_folder_model_on_windows_unchanged(self):
         model = folder_model.FolderModel()
         self.addCleanup(model.deleteLater)

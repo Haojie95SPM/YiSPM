@@ -25,6 +25,7 @@ QtCore.QSettings.setPath(QtCore.QSettings.Format.IniFormat, QtCore.QSettings.Sco
 
 from yispm.core.data import Axis, Channel, GridData, ImageData, SpectrumData  # noqa: E402
 from yispm.gui import localize as localize_module  # noqa: E402
+from yispm.gui import portable  # noqa: E402
 from yispm.gui import main_window as main_module  # noqa: E402
 from yispm.gui.localize import AreaBox, LocalizeDialog, PointMarks, linked_image, short_name  # noqa: E402
 from yispm.io import load_file  # noqa: E402
@@ -620,7 +621,7 @@ class WindowTests(unittest.TestCase):
         self.assertIsNone(manager.delete(scan, away))                             # nothing left
         self.localize(second, choose=lambda d: d.list.setCurrentRow(0))
         menu = manager.menu(localize_module.Hit(manager.on(scan)[0], "cross"))
-        self.assertEqual(menu.actions()[0].shortcut(), QtGui.QKeySequence(QtCore.Qt.Key.Key_Delete))  # shown
+        self.assertEqual(menu.actions()[0].shortcut(), portable.delete_keys()[0])  # shown (macOS: ⌫, Backspace)
         line_window = self.open(line((-2 * NM, 0.0), (2 * NM, 2 * NM)))
         self.localize(line_window, choose=lambda d: d.list.setCurrentRow(0))
         profile = manager.find(line_window, scan).profile

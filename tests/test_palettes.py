@@ -107,11 +107,17 @@ class ProgramFolderTests(unittest.TestCase):
         self.assertEqual(palettes.DEFAULT_FOLDER, palettes.BUNDLED_FOLDER)   # (python main.py: as it was)
         self.assertTrue(any(palettes.DEFAULT_FOLDER.glob("*.lut")))
 
+    def own_data_folder(self):
+        """The user's application data (each system's: %APPDATA%, ~/Library/Application Support...) in the test's
+        folder — the user's own left alone."""
+        appdata = self.dir / "AppData" / "YiSPM"
+        return appdata, mock.patch.object(palettes, "user_data_folder", lambda platform=None: appdata)
+
     def test_single_file_program(self):
-        appdata = self.dir / "AppData"
-        with self.frozen(), mock.patch.dict(os.environ, {"APPDATA": str(appdata)}):
+        appdata, own = self.own_data_folder()
+        with self.frozen(), own:
             folder = palettes.program_palette_folder(self.bundled)
-            self.assertEqual(folder, appdata / "YiSPM" / "palettes")         # in the user's application data...
+            self.assertEqual(folder, appdata / "palettes")                   # in the user's application data...
             self.assertEqual(sorted(p.name for p in folder.glob("*.lut")), ["Gray.lut", "jet.lut"])  # ...filled
             (folder / "Mine.lut").write_text("mine", encoding="ascii")       # the user's palettes kept,
             (folder / "jet.lut").write_text("edited", encoding="ascii")      # edited ones too,
@@ -122,6 +128,14 @@ class ProgramFolderTests(unittest.TestCase):
             beside = self.exe.parent / "palettes"                            # a palettes folder next to it: that one
             beside.mkdir()
             self.assertEqual(palettes.program_palette_folder(self.bundled), beside.resolve())
+
+    def test_macos_application(self):
+        # YiSPM.app: its files inside it, never written (its signature) — none beside its executable (Contents/MacOS)
+        appdata, own = self.own_data_folder()
+        executable = self.dir / "YiSPM.app" / "Contents" / "MacOS" / "YiSPM"
+        executable.parent.mkdir(parents=True)
+        with mock.patch.multiple(sys, frozen=True, executable=str(executable), create=True), own:
+            self.assertEqual(palettes.program_palette_folder(self.bundled), appdata / "palettes")
 
 
 class FileTests(OwnFolderMixin, unittest.TestCase):
@@ -394,6 +408,9 @@ class DialogTests(OwnFolderMixin, unittest.TestCase):
         self.assertEqual(svg.count("<linearGradient"), 1)                    # the colours: one gradient...
         self.assertLess(svg.count("<stop"), 20)                              # ...of a few stops
         self.assertEqual(svg.count("<rect"), 2)                              # the bar, its frame
+        if sys.platform == "darwin":  # (the Mac's clipboard: a PDF, pasted as vector graphics)
+            self.assertEqual(copied["format"], "PDF")
+            self.assertTrue(copied["pdf"].startswith(b"%PDF"))
         if sys.platform == "win32":
             self.assertEqual(copied["format"], "Enhanced Metafile")
             records = emf_records(copied["emf"])

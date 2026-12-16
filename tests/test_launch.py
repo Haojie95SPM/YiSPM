@@ -6,6 +6,7 @@ the files kept until the program has started."""
 
 from __future__ import annotations
 
+import hashlib
 import os
 import subprocess
 import sys
@@ -76,7 +77,11 @@ class ArgumentTests(unittest.TestCase):
         here = os.getcwd()
         os.chdir(self.dir)
         try:
-            self.assertEqual(launch.paths_in_arguments(["YiSPM", "b.dat"]), [self.b])
+            found = launch.paths_in_arguments(["YiSPM", "b.dat"])
+            self.assertTrue(all(path.is_absolute() for path in found))
+            # (the same file: on macOS the temporary folder /var/... is a link to /private/var/..., the name the
+            # current folder is given by the system)
+            self.assertEqual([path.resolve() for path in found], [self.b.resolve()])
         finally:
             os.chdir(here)
 
@@ -115,7 +120,9 @@ class HandOverTests(unittest.TestCase):
     """Two copies of the program: the second hands its files to the first (separate processes, as in use)."""
 
     def setUp(self):
-        self.name = f"YiSPM-test-{os.getpid()}-{self.id().rsplit('.', 1)[-1]}"
+        # (a short name: on macOS and Linux the server is a socket file in the temporary folder, whose whole path may
+        # not be longer than 104 bytes — /var/folders/…/T/ on macOS takes half of it)
+        self.name = f"YiSPM-t{os.getpid()}-{hashlib.sha1(self.id().encode('utf-8')).hexdigest()[:8]}"
         self.server = launch.FileServer(APP, name=self.name)
         self.addCleanup(self.server.close)
         self.received: list[Path] = []
@@ -130,6 +137,10 @@ class HandOverTests(unittest.TestCase):
         self.assertTrue(wait_for(lambda: process.poll() is not None, 60), "the copy did not end")
         out, err = process.communicate(timeout=10)
         return out.strip() or err.strip()
+
+    def test_program_name_short_enough_for_a_socket(self):
+        socket = Path(QtCore.QDir.tempPath()) / launch.server_name()  # (macOS, Linux: the server's socket file)
+        self.assertLess(len(str(socket).encode("utf-8")), 104)
 
     def test_second_copy_hands_its_files_over(self):
         self.assertFalse(self.server.start([]))  # (the first copy: nobody to hand to — it listens)

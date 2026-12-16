@@ -120,7 +120,8 @@ class SelectionTests(unittest.TestCase):
             window.resize(640, 520)
             window.show()
             self.windows.append(window)
-        APP.processEvents()
+        for _ in range(3):  # (the layout settled: the axes and the image where they will stay)
+            APP.processEvents()
         self.plot = self.windows[0].plot
 
     def tearDown(self):
@@ -150,9 +151,11 @@ class SelectionTests(unittest.TestCase):
         selection = ZoomSelection(self.plot)
         finished = []
         selection.finished.connect(finished.append)
-        drag(self.plot, at(5, 5), at(25, 12), modifiers=QtCore.Qt.KeyboardModifier.ShiftModifier)
+        # (inside the pixels, not on their edges: a mouse is at whole screen pixels, a little to either side of an
+        # edge — the pixels touched would then depend on the screen's layout)
+        drag(self.plot, at(5.2, 5.2), at(24.8, 12), modifiers=QtCore.Qt.KeyboardModifier.ShiftModifier)
         row0, row1, col0, col1 = finished[0][0][1]
-        self.assertEqual(row1 - row0, col1 - col0)                        # a square of 20 × 20 pixels
+        self.assertEqual((row1 - row0, col1 - col0), (20, 20))            # a square of 20 × 20 pixels
         again = ZoomSelection(self.plot)
         cancelled = []
         again.cancelled.connect(lambda: cancelled.append(True))
@@ -188,17 +191,18 @@ class SelectionTests(unittest.TestCase):
         selection.finished.connect(finished.append)
         vertical, horizontal = selection._items[self.plot][:2]
         shift = QtCore.Qt.KeyboardModifier.ShiftModifier
-        send(self.plot, QtCore.QEvent.Type.MouseButtonPress, *at(5, 5))
-        send(self.plot, QtCore.QEvent.Type.MouseMove, *at(25, 12), modifiers=shift)  # 20 right, 7 down
-        self.assertAlmostEqual(vertical.value(), at(25, 25)[0])           # the blue cross: the square's corner
-        self.assertAlmostEqual(horizontal.value(), at(25, 25)[1])
+        send(self.plot, QtCore.QEvent.Type.MouseButtonPress, *at(5.2, 5.2))  # (inside the pixels: see above)
+        send(self.plot, QtCore.QEvent.Type.MouseMove, *at(24.8, 12), modifiers=shift)  # 19.6 right, 6.8 down
+        pixel = 1e-10
+        self.assertAlmostEqual(vertical.value() / pixel, at(24.8, 24.8)[0] / pixel, delta=0.25)  # the blue cross:
+        self.assertAlmostEqual(horizontal.value() / pixel, at(24.8, 24.8)[1] / pixel, delta=0.25)  # the corner
         viewport = self.plot.viewport()
         self.assertEqual(viewport.cursor().shape(), QtCore.Qt.CursorShape.BlankCursor)  # (the cross is the mouse)
         self.assertEqual(selection._size_label.textItem.toPlainText(), "2 nm × 2 nm\n20 × 20 px")
-        send(self.plot, QtCore.QEvent.Type.MouseMove, *at(25, 12))        # Shift let go: the rectangle again
-        self.assertAlmostEqual(horizontal.value(), at(25, 12)[1])
+        send(self.plot, QtCore.QEvent.Type.MouseMove, *at(24.8, 12))      # Shift let go: the rectangle again
+        self.assertAlmostEqual(horizontal.value() / pixel, at(24.8, 12)[1] / pixel, delta=0.25)
         self.assertEqual(viewport.cursor().shape(), QtCore.Qt.CursorShape.CrossCursor)
-        send(self.plot, QtCore.QEvent.Type.MouseButtonRelease, *at(25, 12))
+        send(self.plot, QtCore.QEvent.Type.MouseButtonRelease, *at(24.8, 12))
         # Near the image's edge the square stays inside it: 17.8 right, 1.8 down, but only 9.8 rows left below
         again = ZoomSelection(self.plot)
         again.finished.connect(finished.append)

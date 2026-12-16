@@ -12,6 +12,7 @@ import os
 import re
 import tempfile
 import unittest
+from unittest import mock
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")  # before Qt is imported
 
@@ -24,11 +25,11 @@ QtCore.QSettings.setDefaultFormat(QtCore.QSettings.Format.IniFormat)
 QtCore.QSettings.setPath(QtCore.QSettings.Format.IniFormat, QtCore.QSettings.Scope.UserScope, SETTINGS_DIR)
 
 from yispm import CITATION, DOI, INSPIRATION, REPOSITORY_URL, WSXM_CITATION, WSXM_URL  # noqa: E402
-from yispm.gui import language, representation  # noqa: E402
+from yispm.gui import language, portable, representation  # noqa: E402
 from yispm.gui import main_window as main_module  # noqa: E402
 from yispm.gui.manual import CHAPTERS, HOME, UserManualWindow, menu_actions, translation  # noqa: E402
 from yispm.gui.manual.figures import FIGURES, figure  # noqa: E402
-from yispm.gui.manual.window import tip_text  # noqa: E402
+from yispm.gui.manual.window import shortcut_text, tip_text  # noqa: E402
 from yispm.gui.menu_search import manual_entries  # noqa: E402
 from yispm.gui.manual.markup import CREDIT, figures_of, links_of, plain_text, walk  # noqa: E402
 from yispm.processing.image import FLATTEN_PLUS_DOI  # noqa: E402
@@ -146,7 +147,7 @@ class ManualWindowTests(ManualTestCase):
             self.assertIn("Global plane", text)
             self.assertIn("Curve drawn settings", text)
         window.show_page("reference.menus")
-        self.assertIn("Ctrl+D", window.browser.toPlainText())
+        self.assertIn(portable.key_names("Ctrl+D"), window.browser.toPlainText())  # (macOS: ⌘+D)
 
     def test_opening_the_manual_leaves_the_menus_intact(self):
         before = menu_actions(self.main.menuBar())
@@ -205,6 +206,18 @@ class ManualWindowTests(ManualTestCase):
         self.assertIn(self.main.process_actions["local_fit2"], image)  # (in the Plane button's list)
         curve = [action for group in groups["Curve tool bar"] for tool in group for action in tool]
         self.assertIn(self.main.act_multi_recalibrate, curve)
+
+    def test_shortcuts_as_each_keyboard_names_them(self):
+        """The reference pages write each item's shortcut: Ctrl+D on Windows and Linux, ⌘+D on macOS (as the program's
+        other texts there) — not left out because macOS' own way of writing it (⌘D) has no "+"."""
+        action = QtGui.QAction("Duplicate")
+        action.setShortcut(QtGui.QKeySequence("Ctrl+D"))
+        keys = QtGui.QAction("Rename")
+        keys.setShortcut(QtGui.QKeySequence("F2"))
+        for system, expected in (("win32", "Ctrl+D"), ("linux", "Ctrl+D"), ("darwin", "⌘+D")):
+            with self.subTest(system=system), mock.patch.object(portable, "system", return_value=system):
+                self.assertEqual((shortcut_text(action), shortcut_text(keys)), (expected, "F2"))
+        self.assertEqual(shortcut_text(QtGui.QAction("Open")), "")
 
     def test_every_tool_description_translated(self):
         """The reference pages list what each menu item and button does: in Spanish and Chinese too."""

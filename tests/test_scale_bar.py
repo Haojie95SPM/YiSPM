@@ -38,6 +38,16 @@ def dark_image(name: str = "dark") -> ImageData:
                      channels=[Channel(name="Z", unit="m", data=z)])
 
 
+def drawn_pixels(image: QtGui.QImage, background: QtGui.QColor) -> int:
+    """The pixels clearly unlike the ``background`` colour — every one (a thin line is a single row of pixels), however
+    smoothly its edges are drawn (text: as each system draws it)."""
+    rgb = image.convertToFormat(QtGui.QImage.Format.Format_RGB888)
+    rows = np.frombuffer(rgb.constBits(), np.uint8, count=rgb.sizeInBytes()).reshape(rgb.height(), rgb.bytesPerLine())
+    pixels = rows[:, :3 * rgb.width()].reshape(rgb.height(), rgb.width(), 3).astype(int)
+    unlike = np.abs(pixels - [background.red(), background.green(), background.blue()]).max(axis=2)
+    return int((unlike > 60).sum())
+
+
 def white_pixels(image: QtGui.QImage, region: QtCore.QRect | None = None) -> int:
     region = region or image.rect()
     count = 0
@@ -99,6 +109,7 @@ class SettingsTests(unittest.TestCase):
         self.assertEqual((s.style, s.label), ("line", "above"))
         self.assertEqual(s.design_key(), "line")
         drawn = {}
+        background = QtGui.QColor(90, 40, 10)                                 # (a box: dark, not black)
         for key, (_name, _tip, design) in DESIGNS.items():
             s = ScaleBarSettings()
             s.set_design(design)
@@ -106,7 +117,7 @@ class SettingsTests(unittest.TestCase):
             for corner in ("bottom-left", "top-right", "bottom-right"):
                 s.placed(corner, 14e-9)
                 image = QtGui.QImage(400, 400, QtGui.QImage.Format.Format_RGB32)
-                image.fill(QtGui.QColor(90, 40, 10))                          # (a box: dark, not black)
+                image.fill(background)
                 painter = QtGui.QPainter(image)
                 paint_scale_bar(painter, QtCore.QRectF(50, 50, 300, 300), 14e-9, "m", s)
                 painter.end()
@@ -115,10 +126,10 @@ class SettingsTests(unittest.TestCase):
                 self.assertEqual(outside, 0, f"{key} in the {corner} corner: drawn out of the image")
                 if corner == "bottom-left":
                     drawn[key] = image
-            self.assertGreater(white_pixels(drawn[key]), 15, key)
-        bare = white_pixels(drawn["bar_only"])
-        self.assertGreater(white_pixels(drawn["line"]), bare)               # + its length
-        self.assertGreater(white_pixels(drawn["bold"]), white_pixels(drawn["line"]))   # thicker, bold
+            self.assertGreater(drawn_pixels(drawn[key], background), 15, key)
+        bare = drawn_pixels(drawn["bar_only"], background)
+        self.assertGreater(drawn_pixels(drawn["line"], background), bare)   # + its length
+        self.assertGreater(drawn_pixels(drawn["bold"], background), drawn_pixels(drawn["line"], background))  # bold
         def shaded(key: str, below: int) -> int:
             return sum(drawn[key].pixelColor(x, y).red() < below for x in range(50, 200, 3) for y in range(250, 350, 3))
 

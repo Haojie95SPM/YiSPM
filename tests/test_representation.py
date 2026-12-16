@@ -779,7 +779,10 @@ class MainWindowTests(_Base):
                     room = main.width() - (toolbar.x() if number == 0 else 0) - 4
                     needed = (toolbar.sizeHint().width() + following.widgetForAction(first).sizeHint().width()
                               + spacing + ((separator + spacing) if new_group else 0))
-                    self.assertGreater(needed, room, f"row {number + 1} is not full")
+                    # (within a few pixels: the program measures a row's own width — title, handle, margins — from
+                    # the tool bars before they change, which with fonts of fractional widths, macOS', may differ by a
+                    # pixel or two from the sizes measured here afterwards)
+                    self.assertGreater(needed + 4, room, f"row {number + 1} is not full")
             return used
 
         self.assertIn(main.act_full_image_toolbar, main._view_menu.actions())

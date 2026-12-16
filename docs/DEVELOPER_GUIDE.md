@@ -3886,8 +3886,20 @@ which only the repository's administrators can download.
   files of what changed first).  Qt draws off screen and the run ends with pytest's own exit status
   (`tests/conftest.py`).  A test's mouse moves all reach the plots: pyqtgraph's limit of 100 moves a second
   (`mouseRateLimit`) is off in the tests — its synthetic moves come microseconds apart, and on a quick computer (such
-  as GitHub's) a whole drag was dropped and counted as a click.  A feature of one system is tested on it alone (`@unittest.skipUnless(sys.platform ==
-  "win32", ...)`); a test that needs `Real file examples/` skips without it.
+  as GitHub's) a whole drag was dropped and counted as a click.  A feature of one system is tested on it alone
+  (`@unittest.skipUnless(sys.platform == "win32", ...)`); a test that needs `Real file examples/` skips without it.
+* A test that passes on both systems (what the first run on a Mac taught):
+  * the system's own behaviour, from the program rather than written out: `portable.delete_keys()` (⌫ on macOS),
+    `portable.key_names("Ctrl+D")` (⌘+D), `portable.ADAPTED_TEXTS` (Copy Vector Graphics...), `user_data_folder()`;
+  * files compared as files: `samefile()` or `resolve()` — macOS' temporary folder `/var/...` is a link to
+    `/private/var/...`, and neither Windows nor macOS tells capitals apart in file names (Linux does);
+  * the mouse aimed inside a pixel, never on its edge (the screen's whole pixels fall on either side of it), at the
+    window as laid out (the events handled first: `settle()`) — the Mac's fonts give axes and panels other sizes,
+    some of a fraction of a pixel; sizes compared within a pixel, pictures by the pixels clearly drawn;
+  * a local server's name short: on macOS and Linux it is a socket file in the temporary folder, its whole path at most
+    104 bytes;
+  * a copy to the clipboard caught before it gets there (`tests/capture.py`: Windows' metafile, macOS' PDF on the
+    pasteboard).
 
 **Building the program without Python.**  PyInstaller builds for the system it runs on only, from the same recipe
 (`YiSPM.spec`) and the same script (`build_exe.py`, with its progress window; `--console` without it):

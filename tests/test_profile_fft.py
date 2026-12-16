@@ -27,7 +27,7 @@ from yispm.gui import main_window as main_module  # noqa: E402
 from yispm.gui.data_windows import ImageWindow, SpectrumWindow  # noqa: E402
 from yispm.gui.fft_window import DEFAULT_OPTIONS, FFTFilterDialog, length_text, length_unit  # noqa: E402
 from yispm.gui.image_tools import ProfileSelection, zoom_mapping  # noqa: E402
-from yispm.gui import representation  # noqa: E402
+from yispm.gui import portable, representation  # noqa: E402
 from yispm.processing import fourier2d, influence_profile, line_profile, profile_points  # noqa: E402
 
 ROWS, COLS = 40, 60  # 0.1 nm pixels: 6 nm × 4 nm
@@ -720,7 +720,7 @@ class ProfileEditingTests(unittest.TestCase):
         APP.processEvents()
         self.assertIs(m.active, second)                                     # the one drawn last
         hit = m.hit(self.image.plot, m.screen_point(self.image.plot, QtCore.QPointF(*at(20, 5))))
-        self.assertEqual(self.action(hit, "Remove profile").shortcut().toString(), "Del")
+        self.assertEqual(self.action(hit, "Remove profile").shortcut(), portable.delete_keys()[0])  # (macOS: ⌫)
         click(self.image.plot, *at(20, 5))                                  # line 1 chosen
         self.assertIs(m.active, self.profile)
         before = len(main.data_windows())

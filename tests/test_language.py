@@ -24,7 +24,7 @@ QtCore.QSettings.setDefaultFormat(QtCore.QSettings.Format.IniFormat)
 QtCore.QSettings.setPath(QtCore.QSettings.Format.IniFormat, QtCore.QSettings.Scope.UserScope, SETTINGS_DIR)
 
 import yispm  # noqa: E402
-from yispm.gui import language, representation, watermark, welcome  # noqa: E402
+from yispm.gui import language, portable, representation, watermark, welcome  # noqa: E402
 from yispm.gui import main_window as main_module  # noqa: E402
 from yispm.gui import manual  # noqa: E402
 from yispm.gui.manual import translation as manual_translation  # noqa: E402
@@ -184,7 +184,10 @@ class ProgramTests(unittest.TestCase):
                          ("&File", "&Open...", "&Settings..."))
         self.assertEqual((button.text(), label.text(), group.title(), dialog.windowTitle()),
                          ("&Close", "Family :", "Settings", "Flooding — scan.sxm"))
-        self.assertIsNone(language._state["translator"])                    # (English: nothing installed)
+        if portable.ADAPTED_TEXTS:  # (macOS, Linux: kept in English for the texts of the system — ⌘, Copy Vector...)
+            self.assertIsNotNone(language._state["translator"])
+        else:
+            self.assertIsNone(language._state["translator"])                # (Windows, English: nothing installed)
         dialog.deleteLater()
 
     def test_setting_saved_and_applied(self):

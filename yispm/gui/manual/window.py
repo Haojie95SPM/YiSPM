@@ -59,9 +59,12 @@ def menu_actions(menu_bar: QtWidgets.QMenuBar) -> list[tuple[str, QtGui.QAction]
 
 
 def shortcut_text(action: QtGui.QAction) -> str:
-    """The action's shortcut as written on a keyboard ("Ctrl+D", "F1"), or ""."""
-    text = action.shortcut().toString(QtGui.QKeySequence.SequenceFormat.NativeText)
-    return text if "+" in text or re.fullmatch(r"F\d+|Del|Delete|Esc", text) else ""
+    """The action's shortcut as written on a keyboard ("Ctrl+D", "F1"; macOS: "⌘+D", as the program's other texts
+    name the keys there: :func:`.portable.key_names`), or ""."""
+    # (the portable text, the keys joined by "+" on every system: macOS' own, "⌘D", has none — every ⌘ shortcut was
+    # left out there)
+    text = action.shortcut().toString(QtGui.QKeySequence.SequenceFormat.PortableText)
+    return portable.key_names(text) if "+" in text or re.fullmatch(r"F\d+|Del|Delete|Esc", text) else ""
 
 
 def tip_text(action: QtGui.QAction) -> str:
