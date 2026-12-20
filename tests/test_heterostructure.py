@@ -582,7 +582,7 @@ class MenuTests(unittest.TestCase):
         APP.processEvents()
         try:
             self.assertEqual([a.text() for a in main.misc_menu.actions() if not a.isSeparator()],
-                             ["Synthetic &image...", "Color &palette generator", "&vdW heterostructures edges..."])
+                             ["Synthetic &image...", "Color &palette generator", "&vdW heterostructures edges (Beta)..."])
             self.assertIs(main.advanced_menu.actions()[-1], main.misc_menu.menuAction())
             self.assertTrue(main.act_vdw_edges.isEnabled())               # (no window needed)
             dialog = main.heterostructure_dialog()

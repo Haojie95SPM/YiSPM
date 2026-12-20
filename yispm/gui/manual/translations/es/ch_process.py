@@ -631,7 +631,7 @@ la imagen nueva es el recuadro de esos píxeles, los demás puestos como se haya
 de una parte, p. ej. para procesarla o analizarla por separado.</tip>
 """),
     'process.profile': (
-        'a4026bad48',
+        '6c12cb27f2',
         'Perfiles',
         'Dibujar líneas sobre una imagen para obtener los valores a lo largo de ellas; editarlas, copiarlas, rotarlas; radio de influencia; varias imágenes a la vez.',
         """
@@ -643,6 +643,9 @@ la línea empezada; <k>Esc</k> otra vez, un clic derecho o volver a elegir Perfi
 <ul>
 <li>Arrastre uno de sus puntos (el cuadrado amarillo es el inicio; <k>Shift</k>: horizontal o vertical) o la línea entera:
 el perfil la sigue de inmediato.  Los perfiles también siguen el procesamiento de la imagen (p. ej. un plano aplicado después).</li>
+<li><b>Teclas de flecha</b>, para colocar una línea con precisión: la última línea dibujada — o pulsada, arrastrada — se mueve un píxel de la
+imagen (<k>Shift</k>: diez), hasta los bordes; si se hizo clic en uno de sus puntos, solo ese punto (su cuadrado se dibuja
+más grande).  Un clic en otro lugar del mapa devuelve las teclas de flecha al mapa (p. ej. el punto del espectro de una rejilla).</li>
 <li>El perfil activo (el último usado) se dibuja en verde, los demás en el color predeterminado.</li>
 <li><b>Haga clic derecho en una línea</b> para abrir su menú: <i>Añadir punto</i> (un segmento más) / <i>Eliminar punto</i>; <i>Cambiar el color del perfil activo /
 predeterminado</i>; <i>Copiar perfil</i> / <i>Pegar perfil</i> (la misma línea en otra imagen — también <m>Edición ▸

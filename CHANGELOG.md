@@ -9,9 +9,68 @@ notes, then under the new version's heading.
 
 ### Added
 
+- *Window ▸ Open Data Book*: **data books** ("Data book 1", 2…) — columns of numbers on sheets, typed, pasted from a
+  spreadsheet (a first line "Bias (mV)" fills the long name and units) or computed by formulas of the other columns
+  (F(x)= row or *Set Column Values*: `A*2 + 1`, `deriv(B, A)`, `diff(A)`, `mean(A)`…, computed again when they change);
+  each column an X, Y, error or label column with its long name, units and comments; sheets added, renamed, duplicated
+  as tabs (+ right after the last one); the lines between the cells, the column headers and the row numbers all alike,
+  dark and one pixel wide.  The new *Data book* tool bar's **XY plot** opens the Y columns selected (each against its X
+  column, the values in SI units, every curve shown) as a window of curves where every curve tool works; *Choose Columns
+  to Plot* picks the kind of plot, X, Y and rows.  Data books are saved with the sessions, and *Settings ▸ Ask before
+  discarding* asks before closing one that holds values.
+- *Data book* tool bar: **Scatter**, **Line + Symbol** and **Column** plots, and **error bars** — a Y error column
+  right of a Y column gives its ± errors (also *Curve drawn settings ▸ Error bars ▸ ± its own errors*).
+- *Data book* tool bar: **Undo** / **Redo** (its first buttons; Ctrl+Z / Ctrl+Y) of every change to a book — values
+  typed or pasted, formulas, columns, rows, sheets, imports.
+- *Data book* tool bar: **Statistics on Columns** (a new sheet: N, missing, mean, SD, SE, minimum, median, maximum,
+  range, sum of each column selected) and **Statistics on Rows** (columns of mean, SD as error bars, SE, minimum,
+  maximum and N of each row, as formulas that follow the values: `rowmean(B, C)`…).
+- *Data book* tool bar: **Import Text Files** (CSV, tab-, semicolon- or space-separated files, a sheet each, with the
+  names and units of their columns) and **Export Sheet as Text** (CSV or tab-separated), right after Undo and Redo —
+  then Sort, the statistics and the look of the cells; the plots are the tool bar's last tools.
+- *Curve* tool bar: **Send to Data Book** — the curves of a graph, as plotted, into a new sheet of a data book (X and
+  Y columns with their names and units).
+- *Data book* tool bar: **Double-Y** (the first Y column on the left axis, the others on a second axis), **Waterfall**
+  (each curve moved right and up from the one before; with **Y** or **Z colour mapping**: coloured along its values,
+  or one palette colour per curve) and **Stacked Lines by Y Offsets** (moved up without overlapping) — also in
+  right-click ▸ *Plot* and *Choose Columns to Plot*.
+- *Data book* tool bar: plots in **panels** — **Vertical 2 Panel**, **Horizontal 2 Panel**, **4 Panel**, **9 Panel** and
+  **Stack** (rows and columns chosen; one column of panels can share its X axis, without gaps).  A click chooses a
+  panel for the curve tools; *Edit ▸ Copy* and *File ▸ Save As* take the panels together (pictures, SVG, PDF, EMF).
+- *Data book* tool bar: **histograms** of the columns selected — Histogram, Histogram + Rug, Histogram + Probabilities
+  (cumulative %), Multi-Panel Histogram, Distribution (with the normal curve), Distribution + Rug, Histogram with Labels,
+  Stacked Histograms and Population Pyramid; round bins shared by the columns.
+- *Data book* tool bar: **Merge Cells** (Ctrl+R; again on merged cells: split), **Borders** (every line at first; Clear
+  Borders, left, top, right, bottom, frame, inside, all horizontal or vertical lines — All Borders on the button),
+  **Fill Colour** (the colour chosen last, pale presets, any colour, No Fill) and **Sort** (the worksheet by the column
+  selected, each column alone, the rows selected, or Custom Sort by up to three columns; ascending or descending) — also
+  in the right-click menu; kept with the book and undone with Ctrl+Z.
+- *Curve drawn settings*: each curve's own plot type (*Curves ▸ Drawn as*: line, symbols, bars, horizontal bars or a
+  rug of ticks), its values written at its points (*Write its values*), the **width of the bars** (*General settings*)
+  and an axis numbered **without sign** (*Notation*).
+- *Process ▸ Profile*: the arrow keys move the line just drawn (or clicked, dragged) by one pixel of the image, ten
+  with Shift, to place it precisely — or only one of its points, after clicking that point (its square grows); a click
+  elsewhere on the map gives the arrow keys back to the map (e.g. a grid's spectrum point).
+
 ### Changed
 
+- *Image tool bar*: the Top view / 3D view button reads **2D** and **3D** (capitals).
+- *Advanced process ▸ Miscellaneous ▸ vdW heterostructures edges (Beta)*: marked Beta in the menu (and in the manual):
+  the tool is not yet finished nor fully tested — check the outlines it draws.
+
 ### Fixed
+
+- *Curve drawn settings ▸ Show bars* (and a data book's *Column plot*): the graph shows the bars whole and from zero
+  (the first and last bars were cut in half, and bars of values far from zero cut at the bottom); the legend shows
+  their colour, and a click on it hides them.
+- *Curve drawn settings*: a second Y axis whose curves have different names but one unit is numbered in that unit
+  (e.g. nS), no longer in plain numbers.
+- *Process ▸ Profile*: a click on a profile line after a text on the image was chosen chooses the line — Delete then
+  removes the profile, no longer the text.
+- Nanoscan XML files (`.xml`): files holding a series of sweeps (several lines measured against two axes) open as
+  curves, one per line named after its value (they opened as an image); a sweep whose start equals its stop is drawn
+  against the point number; the instrument settings are listed one by one with their units (each group showed one
+  meaningless value).
 
 ### Removed
 

@@ -498,6 +498,13 @@ class MainWindowProfileTests(unittest.TestCase):
         self.assertIs(profile_window.widget().view_state()["side_panel"], False)  # (kept by copies, sessions)
         self.assertIs(main.mdi.currentSubWindow(), source)                   # the image stays active
         self.assertIsNotNone(main._profile)                                  # ...ready for the next line
+        self.assertIs(main.profile_manager.active.window, profile_window)    # the arrow keys move the line drawn
+        self.assertTrue(main.profile_manager.keys)
+        self.assertIn("the arrow keys move the line", main.statusBar().currentMessage())
+        start = QtCore.QPointF(main.profile_manager.active.points[0])
+        key(widget.plot, QtCore.Qt.Key.Key_Down)
+        self.assertAlmostEqual(main.profile_manager.active.points[0].y(), start.y() - 1e-10, delta=1e-15)
+        self.assertEqual(len(main.data_windows()), before + 1)              # (no new line)
         click(widget.plot, *at(5, 5))
         click(widget.plot, *at(5, 30))
         APP.processEvents()
@@ -540,12 +547,28 @@ class MainWindowProfileTests(unittest.TestCase):
         new = [w.widget() for w in main.data_windows()[before:]]
         self.assertEqual([w.dataset.name for w in new], ["Profile 1 from image 1", "Profile 1 from image 2"])
         np.testing.assert_allclose(new[1].dataset.channels[0].data, 1.5 * new[0].dataset.channels[0].data)
+        manager = main.profile_manager
+        self.assertIs(manager.active.image, active)                         # the arrow keys: the line drawn on...
+        first, second = manager.profiles[-2:]
+        before = [first.points[0].y(), second.points[0].y()]
+        key(active.plot, QtCore.Qt.Key.Key_Up)
+        self.assertAlmostEqual(first.points[0].y(), before[0] + 1e-10, delta=1e-15)
+        self.assertAlmostEqual(second.points[0].y(), before[1] + 1e-10, delta=1e-15)  # ...and the other image's
 
 
 def drag(plot, start, end, modifiers=QtCore.Qt.KeyboardModifier.NoModifier) -> None:
     send(plot, QtCore.QEvent.Type.MouseButtonPress, *start)
     send(plot, QtCore.QEvent.Type.MouseMove, *end, modifiers=modifiers)
     send(plot, QtCore.QEvent.Type.MouseButtonRelease, *end, modifiers=modifiers)
+
+
+def key(plot, code, modifiers=QtCore.Qt.KeyboardModifier.NoModifier, kind=QtCore.QEvent.Type.KeyPress) -> bool:
+    """A key event on the map ``plot`` (which has the focus); True if it was accepted — a ShortcutOverride accepted:
+    the key is not left to the map's shortcuts."""
+    event = QtGui.QKeyEvent(kind, code, modifiers)
+    event.ignore()  # (as Qt sends a ShortcutOverride)
+    QtWidgets.QApplication.sendEvent(plot, event)
+    return event.isAccepted()
 
 
 class ProfileEditingTests(unittest.TestCase):
@@ -628,6 +651,63 @@ class ProfileEditingTests(unittest.TestCase):
         for old, new in zip(before, self.profile.points):
             self.assertAlmostEqual(new.x(), old.x(), delta=1e-12)
             self.assertAlmostEqual(old.y() - new.y(), 10e-10, delta=0.3e-10)
+
+    def test_arrow_keys_move_the_chosen_line(self):
+        """(user's wish) The line drawn last — or clicked, dragged — moves with the arrow keys by a pixel of the image
+        (Shift: ten), its profile following, up to the edge of the image; a point of it clicked: that point alone (its
+        square larger); a click elsewhere on the map: the arrow keys are no longer the line's."""
+        keys, plot, m = QtCore.Qt.Key, self.image.plot, self.manager
+        modifier, override = QtCore.Qt.KeyboardModifier, QtCore.QEvent.Type.ShortcutOverride
+        start, end = (QtCore.QPointF(p) for p in self.profile.points)
+        self.assertTrue(m.keys)                                             # the line drawn: the whole line
+        self.assertIsNone(m.chosen_point)
+        self.assertTrue(key(plot, keys.Key_Right, kind=override))           # (the map's own arrow keys wait)
+        self.assertFalse(key(plot, keys.Key_Right, modifier.AltModifier, kind=override))  # (Alt: a lattice's)
+        key(plot, keys.Key_Right)
+        key(plot, keys.Key_Up)
+        key(plot, keys.Key_Left, modifier.ShiftModifier)                    # ten pixels
+        for old, new in zip((start, end), self.profile.points):
+            self.assertAlmostEqual(new.x(), old.x() - 9e-10, delta=1e-15)
+            self.assertAlmostEqual(new.y(), old.y() + 1e-10, delta=1e-15)   # (up: the row above)
+        np.testing.assert_allclose(self.curve(), self.image.displayed_data()[4, 1:22], atol=1e-20)  # the profile there
+        self.assertIn("Profile 1: length 2 nm", self.main.statusBar().currentMessage())
+        for _ in range(3):
+            key(plot, keys.Key_Left, modifier.ShiftModifier)                # stops at the left edge of the image
+        self.assertAlmostEqual(self.profile.points[0].x(), 0.0, delta=1e-15)
+        self.assertAlmostEqual(self.profile.points[1].x(), 20e-10, delta=1e-15)  # (its length kept)
+        click(plot, self.profile.points[1].x(), self.profile.points[1].y())  # its end clicked: the end alone
+        self.assertEqual(m.chosen_point, 1)
+        sizes = self.profile.line.handles.data["size"]
+        self.assertGreater(sizes[1], sizes[0])                              # (its square larger)
+        before = [QtCore.QPointF(p) for p in self.profile.points]
+        key(plot, keys.Key_Down)
+        self.assertEqual(self.profile.points[0], before[0])
+        self.assertAlmostEqual(self.profile.points[1].y(), before[1].y() - 1e-10, delta=1e-15)
+        self.assertAlmostEqual(self.profile.points[1].x(), before[1].x(), delta=1e-15)
+        click(plot, *at(45, 30))                                            # elsewhere on the map
+        self.assertFalse(m.keys)
+        sizes = self.profile.line.handles.data["size"]
+        self.assertEqual(sizes[0], sizes[1])
+        self.assertFalse(key(plot, keys.Key_Right, kind=override))
+        before = [QtCore.QPointF(p) for p in self.profile.points]
+        key(plot, keys.Key_Right)
+        self.assertEqual(self.profile.points, before)                       # not moved
+        middle = (self.profile.points[0] + self.profile.points[1]) * 0.5
+        click(plot, middle.x(), middle.y())                                 # the line clicked: the whole line again
+        self.assertTrue(m.keys)
+        self.assertIsNone(m.chosen_point)
+        key(plot, keys.Key_Right)
+        self.assertAlmostEqual(self.profile.points[0].x(), before[0].x() + 1e-10, delta=1e-15)
+        self.assertAlmostEqual(self.profile.points[1].x(), before[1].x() + 1e-10, delta=1e-15)
+        from yispm.gui.image_style import ImageText, TextOnImage
+        text = TextOnImage(ImageText("(a)"))
+        plot.plot.vb.addItem(text, ignoreBounds=True)
+        text.setFocus()                                                     # a text chosen on the map keeps the keys
+        self.assertFalse(key(plot, keys.Key_Right, kind=override))
+        click(plot, middle.x() + 1e-10, middle.y())                         # the line clicked: the keys are its own
+        self.assertFalse(text.is_chosen())
+        self.assertTrue(key(plot, keys.Key_Right, kind=override))
+        plot.plot.vb.removeItem(text)
 
     def test_the_line_menu(self):
         hit = self.manager.hit(self.image.plot, QtCore.QPointF(self.manager.screen_point(

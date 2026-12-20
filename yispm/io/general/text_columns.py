@@ -288,6 +288,37 @@ def _column(name: str | None, unit: str | None, unnamed: str) -> tuple[str, str,
     return name or unnamed, si, factor
 
 
+@dataclass
+class TextTable:
+    """The numbers of a text file in columns, as written (a data book's Import): the columns' names and units ("" where
+    the file writes none; a name such as "Bias (mV)" keeps its unit in it), the numbers (rows × columns, NaN: an empty
+    field) and how they were found."""
+
+    names: list[str]
+    units: list[str]
+    values: np.ndarray
+    description: str
+
+
+def read_table(raw: bytes) -> TextTable:
+    """The table of numbers of a text file (``raw``: its bytes) as the file writes it — the separator, decimal mark,
+    names and units found as for curves (see the module), the values in the file's own units.  ReaderError: not a text,
+    or no columns of numbers."""
+    text = decode(raw)
+    if text is None:
+        raise ReaderError("Not a text file: it holds binary data")
+    lines = text.splitlines()
+    table = find_table(lines)
+    if table is None:
+        raise ReaderError("No columns of numbers found in the file")
+    names, units, _taken = _header(lines[:table.start], table.layout, table.width)
+    values = np.array(table.rows, dtype=float)
+    separator = SEPARATORS[table.layout.delimiter] + (", decimal comma" if table.layout.comma else "")
+    return TextTable(names=list(names) if names else [""] * table.width,
+                     units=list(units) if units else [""] * table.width, values=values,
+                     description=f"{values.shape[0]} rows × {values.shape[1]} columns, separated by {separator}")
+
+
 def read_text_columns(path: Path, raw: bytes | None = None, format_name: str = FORMAT_NAME) -> list[SPMData]:
     """The curves (or the data matrix) of a text file of numbers in columns (see the module)."""
     path = Path(path)

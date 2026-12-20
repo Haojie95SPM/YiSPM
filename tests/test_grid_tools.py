@@ -538,6 +538,35 @@ class MainWindowTests(_Windows):
         QtTest.QTest.keyClick(w.map, QtCore.Qt.Key.Key_Right)
         self.assertEqual(w.selected, (3, 4))
 
+    def test_arrow_keys_move_the_profile_drawn_then_the_point(self):
+        """A profile line drawn on the map (user's wish): the arrow keys move it, one grid point, the spectrum's point
+        staying; the map clicked elsewhere: they move the spectrum's point again, the line staying."""
+        main = self.main
+        window = main.add_data_window(grid())
+        w = window.widget()
+        main.mdi.setActiveSubWindow(window)
+        main.activateWindow()
+        self.assertTrue(QtTest.QTest.qWaitForWindowActive(main))
+        QtTest.QTest.mouseClick(w.map.viewport(), QtCore.Qt.MouseButton.LeftButton)  # (the map has the focus)
+        w._on_map_clicked(2, 3)
+        main.toggle_profile()
+        y = (ROWS - 2 - 0.5) * 1e-9                                          # row 2 from the top (1 nm points)
+        click_map(w.map, 0.5e-9, y)                                          # columns 0 to 4
+        click_map(w.map, 4.5e-9, y)
+        profile = main.profile_manager.profiles[-1]
+        drawn = [p.x() for p in profile.points]
+        self.assertIs(QtWidgets.QApplication.focusWidget(), w.map)           # (the keys at once)
+        QtTest.QTest.keyClick(w.map, QtCore.Qt.Key.Key_Right)
+        for x, before in zip((p.x() for p in profile.points), drawn):
+            self.assertAlmostEqual(x, before + 1e-9, delta=1e-15)           # the line: one grid point
+        self.assertEqual(w.selected, (2, 3))                                 # the spectrum's point stays
+        main.toggle_profile()                                                # (ended)
+        click_map(w.map, 5.5e-9, 0.5e-9)                                     # elsewhere: a spectrum there
+        self.assertEqual(w.selected, (ROWS - 1, 5))
+        QtTest.QTest.keyClick(w.map, QtCore.Qt.Key.Key_Left)
+        self.assertEqual(w.selected, (ROWS - 1, 4))                          # the point moves again...
+        self.assertAlmostEqual(profile.points[0].x(), drawn[0] + 1e-9, delta=1e-15)  # ...not the line
+
     def test_tools_of_a_grid(self):
         main = self.main
         window = main.add_data_window(grid())

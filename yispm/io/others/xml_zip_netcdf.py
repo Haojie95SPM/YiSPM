@@ -12,8 +12,10 @@
 * **XML scan** (``.xml``): ``<scan xmlns=".../SPM">``; every value inside ``<v>`` elements.  Under
   ``vector/contents``: ``size`` (fast / slow axis pixels), ``area`` (unit, size), ``axis`` (name, unit, start, stop)
   and ``direction`` groups (name forward / backward) of ``channel`` entries (name, unit, data: float32 LE in Base64,
-  possibly fewer values than pixels for a stopped scan).  Images from the bottom line; a scan of one line: curves
-  against the first axis.
+  possibly fewer values than pixels for a stopped scan), and ``instrumental_parameters`` (groups such as
+  ``z_control`` of values, ``<name>_unit`` giving the unit of ``<name>``).  Images from the bottom line; a scan of
+  one line: curves against the first axis; several lines with two axes or more: a curve per line against the first
+  axis, the lines going from the second axis's start to its stop.
 * **Archive of scans (NSTDAT)** (``.nstdat``): a ZIP archive of ``<n>.lsdlsd`` items whose first line says the kind
   (UTF-8 with a BOM, else Cyrillic cp1251): ``3d`` — header lines (``XCUnit <unit> <n>``, ``ZCUnit …``,
   ``PlotsXLimits <min> <max>``, ``PlotsYLimits …``, ``Name …``, ``Attributes`` k*_*|^_^v pairs with XMin / XMax /
@@ -39,6 +41,7 @@ from pathlib import Path
 import numpy as np
 
 from ...core.data import Axis
+from ...core.units import format_quantity
 from ..registry import FileReader, ReaderError, register_reader
 from . import _shared as t
 
@@ -235,6 +238,32 @@ def _entries(element, path: str) -> list:
     return [child for child in vector if _bare(child.tag) == "contents"] if vector is not None else []
 
 
+def _own_value(element) -> str | None:
+    """The text of the ``<v>`` right inside ``element`` (not of a ``<v>`` deeper in it), or None."""
+    v = next((child for child in element if _bare(child.tag) == "v"), None)
+    if v is None:
+        return None
+    return (v.text or "").strip() or None
+
+
+def _parameters(group, into: dict[str, str] | None = None, title: str = "") -> dict[str, str]:
+    """The settings under ``group``, one entry per value: those of a group of settings (``z_control``...) as
+    "Z control: Setpoint", each ``<name>_unit`` written after the value of ``<name>``."""
+    into = {} if into is None else into
+    if group is None:
+        return into
+    children = [child for child in group if _bare(child.tag) != "v"]
+    values = {_bare(child.tag): value for child in children if (value := _own_value(child)) is not None}
+    for child in children:
+        name = _bare(child.tag)
+        label = ": ".join(filter(None, (title, name.replace("_", " ").capitalize())))
+        if name not in values:      # a group of settings, or the <contents> / <vector> holding them
+            _parameters(child, into, title if name in ("contents", "vector") else label)
+        elif not (name.endswith("_unit") and name[:-len("_unit")] in values):
+            into[label] = " ".join(filter(None, (values[name], values.get(name + "_unit"))))
+    return into
+
+
 @register_reader
 class XmlScanReader(FileReader):
     name = "XML scan"
@@ -283,17 +312,9 @@ class XmlScanReader(FileReader):
                 measured.append((_value(entry, "name") or "Data", values * q, unit, direction))
         if not measured:
             raise ReaderError("No channel data in the file")
-        params = _find(scan, "instrumental_parameters/contents")
-        meta = {_bare(e.tag).replace("_", " ").capitalize(): _value(e) for e in (params if params is not None else [])
-                if _value(e) is not None}
-        if rows == 1 and axes:
-            axis = axes[0]
-            q, unit = t.unit(axis["unit"])
-            x = Axis(name=axis["name"], unit=unit,
-                     values=(axis["start"] + np.arange(cols) * (axis["stop"] - axis["start"]) / cols) * q)
-            chans = [t.channel(n, np.pad(v, (0, cols - v.size), constant_values=np.nan), u, d)
-                     for n, v, u, d in measured]
-            return [t.curves(path, self.name, x, chans, meta)]
+        meta = _parameters(_find(scan, "instrumental_parameters/contents"))
+        if axes and (rows == 1 or len(axes) >= 2):
+            return [self._curves(path, cols, rows, axes, measured, meta)]
         frames = []
         for name, values, unit, direction in measured:
             lines = -(-values.size // cols)
@@ -302,6 +323,30 @@ class XmlScanReader(FileReader):
             frames.append(t.Frame(channel=t.channel(name, t.bottom_up(full.reshape(lines, cols)), unit, direction),
                                   width=width or cols, height=(height or rows) * lines / rows, xy_unit=xy_unit))
         return t.images(path, self.name, frames, meta)
+
+    def _curves(self, path: Path, cols: int, rows: int, axes: list[dict], measured: list, meta: dict):
+        """Sweeps against the first axis: one curve per channel for one line; for several lines (with a second
+        axis) one curve per line, named after its value of the second axis (the lines from its start to its stop)."""
+        sweep = axes[0]
+        q, unit = t.unit(sweep["unit"])
+        if sweep["stop"] == sweep["start"]:     # a sweep without extent: its points numbered
+            x = t.sampled_axis("Point", "", cols, 0.0, float(cols))
+        else:
+            x = t.sampled_axis(sweep["name"], unit, cols, sweep["start"] * q, (sweep["stop"] - sweep["start"]) * q)
+        if rows > 1:
+            q_line, line_unit = t.unit(axes[1]["unit"])
+            settings = np.linspace(axes[1]["start"], axes[1]["stop"], rows) * q_line
+        chans = []
+        for name, values, unit_, direction in measured:
+            for line in range(rows):
+                part = values[line * cols:(line + 1) * cols]
+                if not part.size:       # a stopped measurement: the lines it did not reach
+                    break
+                label = name if rows == 1 else \
+                    f"{name} ({axes[1]['name']} = {format_quantity(settings[line], line_unit, 4)})"
+                chans.append(t.channel(label, np.pad(part, (0, cols - part.size), constant_values=np.nan), unit_,
+                                       direction))
+        return t.curves(path, self.name, x, chans, meta)
 
 
 # ------------------------------------------------------------------------------------------- NSTDAT archives

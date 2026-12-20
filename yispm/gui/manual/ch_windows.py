@@ -310,6 +310,169 @@ units of those axes).</p>
 """,
              code=("yispm/gui/line_window.py",),
              see=("advanced.gate", "curves.normalise")),
+        page("windows.data-book", "Data books",
+             "Numbers in columns on sheets — typed, pasted, imported, computed by formulas — plotted with error bars, "
+             "with their statistics.",
+             """
+<p><m>Window ▸ Open Data Book</m> opens a new <b>data book</b>, "Data book 1", "Data book 2"…: a table of columns on
+one or more <b>sheets</b>, for numbers typed by hand, pasted from a spreadsheet, imported from text files or computed
+from other columns — and plotted as windows of curves, where every curve tool works.  While a data book is the active
+window, the <b>Data book tool bar</b> shows its tools: Undo and Redo, the text files, sorting, the statistics, the look
+of the cells, then the plots.</p>
+<h3>Columns</h3>
+<ul>
+<li>Each column has a <b>short name</b> — A, B, … Z, AA… — and a <b>role in plots</b>, written in its header: A(X),
+B(Y).  A new book has an X and a Y column.  Right-click ▸ <i>Set As</i>: X, Y, Z, X error, Y error, Label or
+Disregard.</li>
+<li>Above the values, the rows <b>Long Name</b>, <b>Units</b>, <b>Comments</b> and <b>F(x)=</b> (the column's
+formula).  The long name names the curve and its axis; the units are those of the values (V, mV, nm, pA…).</li>
+<li>Double-click a column's header for its properties; right-click a cell or a header for the menu: <i>Plot</i>,
+<i>Statistics on Columns</i> / <i>Rows</i>, <i>Set Column Values</i>, <i>Fill Column With</i> (row numbers, random
+numbers), <i>Add</i> / <i>Insert</i> / <i>Delete Column</i>, <i>Insert</i> / <i>Delete Rows</i>, <i>Add 10 Rows</i>,
+<i>Undo</i>, <i>Redo</i>, <i>Copy</i>, <i>Paste</i>, <i>Clear</i>, <i>Import Text Files</i>, <i>Export Sheet as
+Text</i>.</li>
+</ul>
+<h3>Typing, pasting, undoing</h3>
+<ul>
+<li>Type in a cell (a number, or a text); <k>Enter</k> goes to the cell below, <k>Tab</k> to the right; <k>F2</k>
+edits the cell.  A row more is added below the last as you type there.</li>
+<li><k>Ctrl+V</k> pastes cells copied from a spreadsheet or a text (columns separated by tabs) from the current cell on,
+with more rows and columns as needed.  Pasted at the first row, a first line of names above the numbers fills
+<i>Long Name</i> and <i>Units</i>: "Bias (mV)" gives the long name Bias and the units mV.  Numbers with a decimal comma
+(1,5) are read too.</li>
+<li><k>Ctrl+C</k> copies the cells selected (whole columns: with a first line of their names), <k>Ctrl+X</k> cuts,
+<k>Delete</k> clears.</li>
+<li><b>Undo</b> (<k>Ctrl+Z</k>, also <m>Process ▸ Undo Last Process</m> while the book is the active window) takes back
+the last change to the book — a value typed, a paste, a formula, a column, a row, a sheet, an import —; <b>Redo</b>
+(<k>Ctrl+Y</k>) makes it again.  The last 50 changes are kept.</li>
+</ul>
+<h3>Formulas</h3>
+<p>Type a formula in the <b>F(x)=</b> row of a column, or use <i>Set Column Values</i> (a double click puts a column or a
+function in the formula): an expression of the other columns by their short names, worked out row by row —
+<code>A*2 + 1</code>, <code>sqrt(B^2 + C^2)</code>, <code>where(A &gt; 0, B, 0)</code>.  It can use the row number
+<code>i</code>, the functions and constants of the fits (<code>exp</code>, <code>ln</code>, <code>sin</code>,
+<code>erf</code>, <code>fermi</code>, <code>pi</code>, <code>kB</code>…) and functions of whole columns, which also work
+between rows:</p>
+<ul>
+<li><code>diff(A)</code> each row less the row above; <code>shift(A, 1)</code> the row above (−1: the row below);
+<code>cumsum(A)</code> the running sum;</li>
+<li><code>deriv(B, A)</code> the derivative dB/dA (e.g. dI/dV from I and V); <code>integ(B, A)</code> the running
+integral;</li>
+<li><code>mean(A)</code>, <code>sum(A)</code>, <code>std(A)</code> (of a sample: n − 1), <code>median(A)</code>,
+<code>colmin(A)</code>, <code>colmax(A)</code>, <code>count(A)</code> on every row; <code>rand()</code>,
+<code>randn()</code> random numbers;</li>
+<li><code>rowmean(B, C)</code>, <code>rowsum</code>, <code>rowstd</code>, <code>rowmin</code>, <code>rowmax</code>,
+<code>rowcount</code>: across the columns given, on each row (empty cells left out).</li>
+</ul>
+<p>A formula of other columns stays with the column (its values in blue): the column is computed again whenever they
+change.  A formula of the column itself (<code>B*2</code> in B) or with random numbers is applied once.  Formulas that
+use each other in a circle are refused; a value typed in a computed column takes its formula away.</p>
+<h3>Statistics</h3>
+<ul>
+<li><b>Statistics on Columns</b>: a new sheet "Statistics of Sheet1", a row for each column selected — its name, long
+name and units, then N (its numbers), the missing values, mean, SD, SE of the mean (SD/√N), minimum, median, maximum,
+range and sum.  A table of values: computed again by doing it again.</li>
+<li><b>Statistics on Rows</b> (two columns selected or more): columns added at the end — Mean, SD, SE of mean, Minimum,
+Maximum and N of each row of the columns selected — as formulas (<code>rowmean(B, C)</code>…), which follow the values.
+SD is a Y error column right after Mean: plot Mean and its error bars come with it.</li>
+</ul>
+<h3>Sheets and text files</h3>
+<p>The sheets are the tabs below the table: <b>+</b> adds one; right-click a tab to add, duplicate, rename (also a
+double click) or delete it; drag a tab to move it.  <b>Import Text Files</b> reads files of numbers in columns — CSV,
+separated by tabs, semicolons or spaces, with a decimal point or comma, a header of comments, a line of names and one
+of units — a sheet each, named after the file (the empty sheet of a new book is replaced).  <b>Export Sheet as
+Text</b> writes the sheet shown: a CSV file (commas), or a .txt / .dat file (tabs); a first line of the columns' names
+and units, then every value with all its digits.</p>
+<h3>Merging, borders, colours, sorting</h3>
+<ul>
+<li><b>Merge Cells</b> (<k>Ctrl+R</k>, also right-click): the cells selected shown as one — e.g. a long name over two
+columns; the value of the first cell is kept, the others are emptied (asked first).  On merged cells, it splits them
+again.</li>
+<li><b>Borders</b> (a button with a list, <i>All Borders</i> on it): every line between the cells is drawn at first;
+<i>Clear Borders</i> leaves out the lines of the cells selected, and <i>Left</i>, <i>Top</i>, <i>Right</i>, <i>Bottom
+Border</i>, <i>Frame Borders</i>, the inside ones and the horizontal or vertical ones draw those lines again — e.g. Clear
+Borders then Frame Borders: one box around a block of cells.</li>
+<li><b>Fill Colour</b>: the cells selected filled with the colour on the button (the one chosen last), a pale colour of
+its list, or one chosen (<i>Choose Fill Colour</i>); <i>No Fill</i> takes it away.</li>
+<li><b>Sort</b> (a list): <i>Sort Worksheet Ascending</i> / <i>Descending</i> puts the rows in the order of the column
+selected, every column moved with them; <i>Sort Columns</i> sorts each column selected alone; <i>Sort Selected Rows</i>
+sorts the rows of the cells selected by their first column (the current cell's), the other columns left as they are;
+<i>Custom Sort</i> orders the rows by up to three columns, each ascending or descending.  Numbers come before texts going
+up, texts before numbers going down, empty cells last; equal values keep their order.  The formula columns are computed
+again after a sort (sorted alone, they stay as they are).</li>
+</ul>
+<p>The merged cells, lines and colours belong to the places of the table: sorting moves the values, not their look;
+rows and columns put in or taken out move it.  They are kept with the book (sessions), and Undo takes them back.</p>
+<h3>Plotting</h3>
+<ul>
+<li>Select the Y columns (click their headers; <k>Ctrl</k> or <k>Shift</k> for more), then a plot of the <b>Data book
+tool bar</b>: <b>XY plot</b> (lines), <b>Scatter plot</b> (symbols), <b>Line + Symbol plot</b> or <b>Column plot</b>
+(also right-click ▸ <i>Plot</i>).  A window of curves opens, each Y column against its X column, every curve shown.
+Cells of some rows selected: those rows only.</li>
+<li>A <b>Y error column</b> right after a Y column (Set As ▸ Y error) gives its <b>error bars</b> (± its values, in the
+units of the Y column unless it has its own).  They are drawn while the curve is shown as it was measured (no curve
+processing nor normalisation), and set like every look of the graph in Curve drawn settings ("± its own errors").</li>
+<li>With no Y column selected, or with <i>Choose Columns to Plot</i>, a window asks for the kind of plot, the X column
+(or the row numbers), the Y columns and the rows.</li>
+<li>The other way round: <b>Send to Data Book</b> (Curve tool bar) puts the curves of the graph clicked last, as
+plotted, into a data book — a new sheet of the book used last, or a new book: an X column and a Y column for each
+curve, with their names and units.</li>
+</ul>
+<h3>Several curves, panels, histograms</h3>
+<p>The other plots of the tool bar take the columns selected in the same way.  Each opens a window of curves (or of
+panels) with the look of its kind in its Curve drawn settings, to change as in any graph.</p>
+<ul>
+<li><b>Double-Y</b>: the first Y column against the left axis, the others against a second axis on the right, with its
+own scale (two Y columns or more).</li>
+<li><b>Waterfall</b> (and its list): each curve moved to the right and up from the one before.  <b>Waterfall Y: Colour
+Mapping</b> colours each curve along its values by a palette; <b>Waterfall Z: Colour Mapping</b> gives each curve its own
+colour of the palette, from the first curve to the last.  <b>Stacked Lines by Y Offsets</b>: each curve moved up by the
+height of the tallest one, so that they never overlap.  (Curve drawn settings ▸ Colour &amp; general settings:
+<i>Waterfall</i> and <i>Curves coloured by a palette</i>.)</li>
+<li><b>Vertical 2 Panel</b>, <b>Horizontal 2 Panel</b>, <b>4 Panel</b>, <b>9 Panel</b>: a window of panels, a curve in
+each, in order (more curves than panels: shared out in order).  <b>Stack</b> asks for the rows and columns of panels;
+one column of panels can share its X axis — no gaps between them, the X numbers and title on the lowest one, the
+panels moving together.  A click chooses a panel: Curve drawn settings, Measure… act on it.  <m>Edit ▸ Copy</m> and
+<m>File ▸ Save As</m> take the panels together, as pictures or vector graphics.</li>
+<li><b>Histogram</b> (and its list) counts the values of each column selected, in bins shared by the columns:
+<b>Histogram + Rug</b> adds a tick under the bars at each value; <b>Histogram + Probabilities</b> the cumulative
+percentage against a second axis; <b>Multi-Panel Histogram</b> gives each column its panel; <b>Distribution</b> draws the
+normal curve of the column's mean and standard deviation over its bars; <b>Distribution + Rug</b> the curves and the
+rugs without bars; <b>Histogram with Labels</b> writes each count above its bar; <b>Stacked Histograms</b> puts each
+column's bars on top of those of the columns before it; <b>Population Pyramid</b> draws two columns' histograms to the
+left and to the right of a vertical axis of their values.  The bars of several columns are drawn over one another, half
+transparent.</li>
+</ul>
+<how>
+<p><b>Histograms</b>: the width of the bins is a round number (1, 2, 2.5 or 5 times a power of ten) near
+2 × IQR / N<sup>1/3</sup> — the interquartile range of all the values; when the quartiles meet, their range /
+(log<sub>2</sub> N + 1) —, the edges on its multiples (200 bins at most); a value on an edge counts in the bin above
+it.  The normal curve is N × bin width × the density of their mean and standard deviation (of a sample).  The bars,
+rugs and labels are curves of the window drawn so: Curve drawn settings ▸ Curves ▸ <i>Drawn as</i> and <i>Write its
+values</i>, the width of the bars in General settings; the counts' axis of a pyramid is numbered without sign
+(Scale &amp; axis settings ▸ Notation ▸ <i>Without their sign</i>).</p>
+<p><b>Waterfalls</b>: the curves are moved in all by about 30 % of their width to the right and twice the tallest one's
+height up; stacked lines by 1.1 times that height each.</p>
+<p><b>The X of a curve</b>: the X column selected with the Y columns, else the nearest X column on the Y's left, else
+the first X column of the sheet, else the row numbers.  Rows without an X value are left out, and the empty cells before
+the first value of a curve and after its last; an empty cell between them is a gap in the curve.</p>
+<p><b>Units</b>: the curves take the values in SI units, as every window of the program — a column in mV is plotted
+in volts, nm in metres, pA in amperes, the axes then numbered in the unit that suits them.  Units the program does not
+know are kept as they are.  Curves against X columns in different units open in separate windows.</p>
+</how>
+<example title="dI/dV from a sweep typed in">
+<p>Paste the bias (mV) and the current (pA) into A and B, with their names above; add a column and type
+<code>deriv(B, A)</code> in its F(x)= row: C is dI/dV in pA/mV (nS: type it in its Units).  Select B and C, then XY plot:
+both curves against the bias, in one window.</p>
+</example>
+<note>The data books are kept with the sessions (<m>File ▸ Session ▸ Save</m>), each in a file of its own in the
+session's folder.  With <i>Ask before discarding</i> (Settings), closing a book that holds values asks first.</note>
+""",
+             where=("Window ▸ Open Data Book",),
+             code=("yispm/gui/data_book.py", "yispm/core/databook.py", "yispm/processing/book_formulas.py",
+                   "yispm/processing/book_statistics.py", "yispm/processing/book_histograms.py",
+                   "yispm/gui/panels_window.py"),
+             see=("windows.curves", "curves", "display.curve-style")),
         page("windows.arrange", "Arranging windows",
              "Cascade, tile, close, and switch between the windows of the workspace.",
              """

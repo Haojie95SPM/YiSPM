@@ -391,7 +391,7 @@ La oclusión y las sombras se calculan una vez por imagen, escala y luz.  Los da
 </how>
 """),
     'display.curve-style': (
-        '75f4077e6f',
+        'ccb9f0fc4d',
         'Configuración de dibujo de curvas (el aspecto de los gráficos)',
         'Colores, líneas, símbolos, barras de error, ejes, marcas, leyenda, textos y flechas, fuentes y el tamaño del gráfico en cm.',
         """
@@ -403,7 +403,8 @@ gráficos, <i>Predeterminado</i> muestra el aspecto del programa.</p>
 <h3>Color y configuración general</h3>
 <p>Colores del fondo, del marco, de los títulos, de la cuadrícula y de los números — cada uno en <i>Auto</i> al principio: los
 del programa, claros u oscuros según el tema (<i>Colores predeterminados</i>: todos en Auto de nuevo; <i>Colores de impresión</i>:
-negro sobre blanco); líneas / círculos / líneas y círculos / barras; el <b>gráfico en cascada</b>: cada curva desplazada
+negro sobre blanco); líneas / círculos / líneas y círculos / barras (su <b>ancho</b>, en % del espaciado de los puntos: 100 % para barras que se tocan); el
+<b>gráfico en cascada</b>: cada curva desplazada
 respecto a la anterior en un paso a lo largo de X y / o de Y (escrito con su unidad, p. ej. <i>0.5 nA</i>), para espectros
 apilados.  <b>Curvas coloreadas con una paleta</b>: cualquier paleta de la carpeta de paletas (como en
 <i>Configuración de la paleta</i>), invertida o no: <i>un color por curva</i>, del extremo bajo al extremo alto de la
@@ -419,15 +420,20 @@ y se excluyen los demasiado oscuros o demasiado pálidos), y la tira contigua mu
 <p>Para cada curva (<i>Igual para todas las curvas</i> copia la configuración salvo el color y el nombre): si se muestra,
 color, estilo de línea, ancho, opacidad; <i>Recta</i>, <b>Spline</b> o <b>Escalones</b>; su <b>eje Y</b>: <i>Izquierda</i> o
 <i>Derecha</i> (un segundo eje Y con su propia escala, p. ej. dI/dV junto a la corriente); <b>símbolos</b> (círculo,
-cuadrado, triángulos, rombo…; tamaño; huecos) en cada n-ésimo punto; <b>barras de error</b>: ± un valor, ± un porcentaje o
-± otra curva del gráfico (p. ej. una desviación estándar), con remates; el <b>área bajo la curva rellena</b>;
-desplazamientos en X y en Y.</p>
+cuadrado, triángulos, rombo…; tamaño; huecos) en cada n-ésimo punto; <b>barras de error</b>: ± un valor, ± un porcentaje,
+± otra curva del gráfico (p. ej. una desviación estándar) o ± sus propios errores (la columna de error Y de un libro de datos:
+[[windows.data-book]]), con remates; el <b>área bajo la curva rellena</b>;
+desplazamientos en X y en Y; su propio <b>tipo de gráfico</b> (<i>Dibujada como</i>: como el gráfico, línea,
+símbolos, línea + símbolos, barras, barras horizontales o una alfombra — una marca hacia arriba desde cada punto —, como
+los usan los histogramas de un libro de datos: [[windows.data-book]]) y sus valores escritos en sus puntos
+(<i>Escribir sus valores</i>).</p>
 <h3>Configuración de escala y ejes</h3>
 <p>Para cada eje: si se muestra, números, marcas, marcador de cero; su <b>título</b> (renombrado, HTML y los botones B, I,
 U, X₂, X², Ω; <i>Restaurar original</i>); su <b>unidad</b>: el prefijo de sus números, al principio el que muestra el eje
 (puede elegirse otro: nS en lugar de pS) y que se mantiene sea cual sea el rango elegido (un rango de 0.8 mV sigue en mV,
 no en 800 µV) o, para unidades arbitrarias (escritas <i>a. u.</i>), ninguna o su propio texto; anchos de línea y de marcas,
-longitud de las marcas, marcas secundarias, marcas hacia dentro / hacia fuera; notación y precisión; el rango
+longitud de las marcas, marcas secundarias, marcas hacia dentro / hacia fuera; notación y precisión (números <i>sin su signo</i>, p. ej. a
+ambos lados de una pirámide de población); el rango
 —<i>Max-Min</i>, <i>Auto</i> (valores redondos, que terminan en marcas) o <i>Usuario</i>—, lineal o <b>Log10</b>,
 <b>invertido</b>; las marcas numeradas: <i>Automático</i>, <b>Primera marca + paso</b> (p. ej. 50 mV y luego cada 100 mV)
 o <b>Posiciones personalizadas</b> (p. ej. <i>-300, -150, 0, 150, 300</i>).  Los valores se escriben en las unidades que

@@ -142,7 +142,7 @@ PAGES = {
 <p>大多数窗口会记住其上次的设置（滤波、拟合、导出选项），下次使用时沿用，程序关闭后也是如此。新图和新图表的默认外观可在[[display.image-style]]和[[display.curve-style]]中设置。</p>
 """),
     'start.mouse-keys': (
-        '2714a17eac',
+        'bea5cf1e98',
         '鼠标与键盘',
         '鼠标在图和图表上的作用，以及值得掌握的按键。',
         """
@@ -171,7 +171,7 @@ PAGES = {
 <tr><td><k>Ctrl+Z</k></td><td>撤销上一个处理步骤</td><td><k>F1</k></td><td>本手册</td></tr>
 <tr><td><k>F5</k></td><td>刷新浏览器的文件夹和文件</td><td><k>Delete</k></td><td>删除图上选中的文本、剖面或标记</td></tr>
 <tr><td><k>Esc</k></td><td>取消正在进行的鼠标工具</td><td><k>Backspace</k></td><td>删除最后绘制的区域或点</td></tr>
-<tr><td><k>方向键</k></td><td colspan="3">移动线谱图或栅压图中选中的光标或切面；在调色板设置中浏览调色板</td></tr>
+<tr><td><k>方向键</k></td><td colspan="3">将最后画出或点击的剖面线（或其被点击的点）移动图像的一个像素；移动线谱图或栅压图中选中的光标或切面；在调色板设置中浏览调色板</td></tr>
 </table>
 <p>完整列表见[[reference.shortcuts]]。</p>
 """),

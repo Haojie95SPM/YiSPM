@@ -337,11 +337,58 @@ class OtherFormatsTests(unittest.TestCase):
                f'<slow_axis>{v(2)}</slow_axis></contents></size></contents></area>'
                f'<direction><vector><contents><name>{v("forward")}</name><channel><vector><contents>'
                f'<name>{v("Topography")}</name><unit>{v("nm")}</unit><data>{v(data)}</data>'
-               f'</contents></vector></channel></contents></vector></direction></contents></vector></scan>')
+               f'</contents></vector></channel></contents></vector></direction>'
+               f'<instrumental_parameters><contents><z_control><contents>'
+               f'<z_feedback_channel>{v("df")}</z_feedback_channel><proportional_z_gain>{v(1.5)}'
+               f'</proportional_z_gain><proportional_z_gain_unit>{v("nm/V")}</proportional_z_gain_unit>'
+               f'<setpoint>{v(-2)}</setpoint><setpoint_unit>{v("Hz")}</setpoint_unit></contents></z_control>'
+               f'<tip_bias>{v(0.5)}</tip_bias><tip_bias_unit>{v("V")}</tip_bias_unit>'
+               f'<setpoint>{v(3)}</setpoint></contents></instrumental_parameters></contents></vector></scan>')
         (image,) = self.load("n.xml", xml.encode(), "Nanoscan")
         np.testing.assert_allclose(image.channels[0].data, RAW[::-1] * 1e-9)
         self.assertEqual(image.channels[0].direction, "forward")
         self.assertAlmostEqual(image.x_size, 3e-9)
+        # the settings come in groups: one entry per value with its unit after it (not one value per group)
+        self.assertEqual(image.metadata, {"Z control: Z feedback channel": "df",
+                                          "Z control: Proportional z gain": "1.5 nm/V",
+                                          "Z control: Setpoint": "-2 Hz", "Tip bias": "0.5 V", "Setpoint": "3"})
+
+    def test_nanoscan_xml_curves(self):
+        """Sweeps against the first axis (its start, then steps of (stop - start) / points): one line gives a curve
+        per channel, several lines with a second axis a curve per line named after that axis's value."""
+        def v(text) -> str:
+            return f"<v>{text}</v>"
+
+        def scan(cols: int, rows: int, values, axes: list[tuple]) -> bytes:
+            data = base64.b64encode(np.asarray(values, "<f4").tobytes()).decode()
+            axis_part = "".join(f"<contents><name>{v(n)}</name><unit>{v(u)}</unit><start><vector>{v(a)}</vector>"
+                                f"</start><stop><vector>{v(b)}</vector></stop></contents>" for n, u, a, b in axes)
+            return (f'<?xml version="1.0"?><scan xmlns="http://www.swissprobe.com/SPM"><vector><contents>'
+                    f'<size><contents><fast_axis>{v(cols)}</fast_axis><slow_axis>{v(rows)}</slow_axis></contents>'
+                    f'</size><axis><vector>{axis_part}</vector></axis>'
+                    f'<direction><vector><contents><name>{v("backward")}</name><channel><vector><contents>'
+                    f'<name>{v("Deflection")}</name><unit>{v("V")}</unit><data>{v(data)}</data>'
+                    f'</contents></vector></channel></contents></vector></direction></contents></vector></scan>'
+                    ).encode()
+
+        # one line, stopped after two points
+        (curves,) = self.load("one.xml", scan(3, 1, [1, 2], [("Z", "nm", 0, 30)]), "Nanoscan")
+        self.assertIsInstance(curves, SpectrumData)
+        self.assertEqual((curves.x.name, curves.x.unit), ("Z", "m"))
+        np.testing.assert_allclose(curves.x.values, [0, 10e-9, 20e-9])
+        np.testing.assert_allclose(curves.channels[0].data, [1, 2, np.nan])
+        self.assertEqual(curves.channels[0].direction, "backward")
+        # several lines and a second axis: curves, not an image
+        (curves,) = self.load("lines.xml", scan(3, 2, RAW, [("Z", "nm", 0, 30), ("Bias", "V", 1, 2)]),
+                              "Nanoscan")
+        self.assertIsInstance(curves, SpectrumData)
+        self.assertEqual([c.name for c in curves.channels], ["Deflection (Bias = 1 V)", "Deflection (Bias = 2 V)"])
+        np.testing.assert_allclose([c.data for c in curves.channels], RAW)
+        np.testing.assert_allclose(curves.x.values, [0, 10e-9, 20e-9])
+        # a sweep without extent: the points numbered
+        (curves,) = self.load("flat.xml", scan(3, 1, [1, 2, 3], [("Z", "nm", 5, 5)]), "Nanoscan")
+        self.assertEqual(curves.x.name, "Point")
+        np.testing.assert_allclose(curves.x.values, [0, 1, 2])
 
     def test_nanoscantech_zip(self):
         image_item = ("3d\nXCUnit nm 1\nZCUnit nm 1\nPlotsXLimits 0 3\nPlotsYLimits 0 2\nName Height\n[BeginOfItem]\n"

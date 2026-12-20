@@ -67,7 +67,8 @@ its list are marked ↳.</p>
 areas of the 2D FFT)</td></tr>
 <tr><td><k>Shift</k> + drag</td><td>a square area (zoom) or a horizontal / vertical line (profile)</td></tr>
 <tr><td><k>Delete</k></td><td>remove the text, profile or localization mark chosen on a map; a text or arrow on a graph</td></tr>
-<tr><td><k>Arrow keys</k></td><td>move the cursor or chosen cut of a line / gate map; browse the palettes of Palette
+<tr><td><k>Arrow keys</k></td><td>move the profile line drawn or clicked last on a map (or its point clicked) by a pixel of
+the image, ten with <k>Shift</k>; the cursor or chosen cut of a line / gate map; browse the palettes of Palette
 settings</td></tr>
 <tr><td><k>F2</k></td><td>edit the name chosen in the legend list (Curve drawn settings)</td></tr>
 <tr><td><k>F5</k></td><td>data browser: refresh the folders and the file list</td></tr>

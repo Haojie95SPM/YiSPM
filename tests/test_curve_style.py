@@ -24,7 +24,8 @@ QtCore.QSettings.setPath(QtCore.QSettings.Format.IniFormat, QtCore.QSettings.Sco
 from yispm.core.data import Axis, Channel, SpectrumData  # noqa: E402
 from yispm.gui import main_window as main_module  # noqa: E402
 from yispm.gui.colour_bar import end_label_room  # noqa: E402
-from yispm.gui.curve_style import (SIDES, Annotation, AxisStyle, CurveDrawSettingsDialog, CurveStyle,  # noqa: E402
+from yispm.gui.curve_style import (RUG_SYMBOL, SIDES, Annotation, AxisStyle, CurveDrawSettingsDialog,  # noqa: E402
+                                    CurveStyle, curves_extent,
                                     GridStyle, LegendStyle, LineStyle, PanelLabel, ScaleStyle, apply_style,
                                     axis_shown_units, axis_titles, axis_units, box_size_cm, chosen_annotation,
                                     curve_names, curve_units, default_style, graph_size_cm, number_strings, read_style,
@@ -1905,6 +1906,100 @@ class DialogBasicsTests(_Windows):
             main._quitting = True
             main.close()
             main.deleteLater()
+
+
+class CurvePlotTypeTests(_Windows):
+    """Each curve's own plot type (bars, horizontal bars, a rug), its values written, the width of the bars, an axis
+    numbered without sign — what a data book's histograms are drawn with."""
+
+    def test_saved_and_read_again(self):
+        style = CurveStyle(bar_width=1.0, lines={0: LineStyle(mode="hbars", labels=True), 1: LineStyle(mode="rug")})
+        style.axes["bottom"].unsigned = True
+        self.assertEqual(CurveStyle.from_dict(style.to_dict()), style)
+        self.assertEqual(CurveStyle.from_dict({"bar_width": 7}).bar_width, 1.0)       # (a fraction: at most 1)
+        old = CurveStyle.from_dict({"lines": {"0": {"colour": [1, 2, 3]}}})            # (saved by an earlier version)
+        self.assertEqual((old.lines[0].mode, old.lines[0].labels, old.bar_width), ("", False, 0.8))
+        self.assertEqual(CurveStyle(mode="circles").mode_of(LineStyle()), "circles")   # (as the graph)
+        self.assertEqual(CurveStyle(mode="circles").mode_of(LineStyle(mode="bars")), "bars")
+
+    def test_bars_rug_and_values_of_one_curve_each(self):
+        w = self.window()                                                     # 5 points, V = -1 ... 1 (0.5 apart)
+        plot = w.plot
+        apply_style(plot, CurveStyle(bar_width=1.0, lines={0: LineStyle(mode="bars", labels=True),
+                                                           1: LineStyle(mode="rug")}))
+        APP.processEvents()
+        first, second = plot.getPlotItem().listDataItems()
+        (bars,) = plot._style_bars
+        self.assertIsInstance(bars, pg.BarGraphItem)
+        self.assertAlmostEqual(bars.opts["width"], 0.5)                      # touching: the spacing of the points
+        self.assertIsNotNone(bars.opts["pen"])                               # (touching bars: an edge apart)
+        labels = [e for e in plot._style_extras if isinstance(e, pg.TextItem)]
+        _x, y = first.getData()
+        self.assertEqual(sorted(t.toPlainText() for t in labels), sorted(f"{v:.4g}" for v in y))
+        self.assertEqual(first.opts["symbol"], "s")                          # its legend's sample: a square...
+        self.assertFalse(first.scatter.isVisible() or first.curve.isVisible())  # ...its own line and symbols hidden
+        low, high = curves_extent(plot.getPlotItem(), 0)
+        self.assertAlmostEqual(low, -1.25)                                   # the bars whole: half a bar beyond
+        self.assertAlmostEqual(high, 1.25)
+        self.assertIs(second.opts["symbol"], RUG_SYMBOL)                    # a tick up from each point
+        self.assertEqual(pg.mkPen(second.opts["pen"]).style(), QtCore.Qt.PenStyle.NoPen)  # (no line)
+        first.setVisible(False)                                              # (a click on its legend)
+        self.assertFalse(bars.isVisible() or any(t.isVisible() for t in labels))
+        first.setVisible(True)
+        apply_style(plot, CurveStyle())                                      # back to lines: nothing left over
+        self.assertEqual(plot._style_bars, [])
+        self.assertTrue(first.curve.isVisible())
+        self.assertNotEqual(second.opts["symbol"], RUG_SYMBOL)
+
+    def test_horizontal_bars_and_numbers_without_sign(self):
+        w = self.window()
+        plot = w.plot
+        style = CurveStyle(lines={0: LineStyle(mode="hbars")})
+        style.axes["bottom"].unsigned = True
+        apply_style(plot, style)
+        (bars,) = plot._style_bars
+        x, y = plot.getPlotItem().listDataItems()[0].getData()
+        rect = bars.boundingRect()                                           # along X from 0 to each value
+        self.assertLessEqual(rect.left(), min(x.min(), 0.0) + 1e-12)
+        self.assertGreaterEqual(rect.right(), max(x.max(), 0.0) - 1e-12)
+        axis = plot.getPlotItem().getAxis("bottom")
+        self.assertEqual(axis.tickStrings([-2.0, 0.0, 2.0], 1.0, 2.0), ["2", "0", "2"])
+        apply_style(plot, CurveStyle())
+        self.assertIn("-2", axis.tickStrings([-2.0, 0.0, 2.0], 1.0, 2.0)[0])
+
+    def test_second_axis_numbered_in_the_unit_of_its_curves(self):
+        x = np.linspace(-1.0, 1.0, 5)
+        dataset = SpectrumData(name="three", source_path=Path("three.dat"), source_format="test",
+                               x=Axis(name="Bias", unit="V", values=x),
+                               channels=[Channel(name=n, unit="S", data=x * k * 1e-9) for k, n in
+                                         enumerate(("A", "B", "C"), start=1)])
+        w = self.window(dataset)
+        w.apply_view_state({"shown": [True, True, True]})
+        apply_style(w.plot, CurveStyle(lines={1: LineStyle(axis="right"), 2: LineStyle(axis="right")}))
+        right = w.plot.getPlotItem().getAxis("right")
+        self.assertEqual((right.labelText, right.labelUnits), ("Second axis", "S"))   # (nS: not raw numbers)
+
+    def test_dialog_sets_each_curves_plot_type(self):
+        w = self.window()
+        dialog = CurveDrawSettingsDialog(CurveStyle(), curve_names(w.plot), {"x": (-1.0, 1.0), "y": (-2.0, 2.0)})
+        self.assertEqual(dialog.combo_curve_mode.itemData(0), "")            # As the graph
+        dialog.combo_line.setCurrentIndex(1)
+        dialog.combo_curve_mode.setCurrentIndex(dialog.combo_curve_mode.findData("rug"))
+        dialog.chk_labels.setChecked(True)
+        dialog.spin_bar_width.setValue(100)
+        dialog.list_sides.setCurrentRow(0)                                    # Bottom
+        dialog.chk_unsigned.setChecked(True)
+        dialog.list_sides.setCurrentRow(1)
+        result = dialog.settings()
+        self.assertEqual((result.lines[1].mode, result.lines[1].labels), ("rug", True))
+        self.assertNotIn(0, result.lines)
+        self.assertEqual(result.bar_width, 1.0)
+        self.assertTrue(result.axes["bottom"].unsigned)
+        self.assertFalse(result.axes["left"].unsigned)
+        dialog.set_style(result)
+        dialog.combo_line.setCurrentIndex(1)
+        self.assertEqual(dialog.combo_curve_mode.currentData(), "rug")
+        dialog.deleteLater()
 
 
 if __name__ == "__main__":

@@ -55,7 +55,8 @@ class WindowMenuTests(_Main):
         self.assertIn(main.act_browser, toolbar.actions())
         main.window_menu.aboutToShow.emit()
         texts = [a.text().replace("&", "") for a in main.window_menu.actions()]
-        self.assertEqual(texts[:3], ["Cascade", "Tile Horizontally", "Tile Vertically"])
+        # (Open Data Book first, user's wish, then the arrangement)
+        self.assertEqual(texts[:5], ["Open Data Book...", "", "Cascade", "Tile Horizontally", "Tile Vertically"])
         self.assertTrue(all(not a.icon().isNull() for a in arrangement))
 
     def test_file_buttons_of_the_main_tool_bar(self):

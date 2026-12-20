@@ -238,14 +238,150 @@ for dataset in load_file("path/to/SI1CIT01.CIT"):
   * Right-click ▸ *Refresh File List* (or F5) lists the folder again, e.g. to
     see data saved since the folder was opened; the selection and scroll
     position are kept and the status line counts the new files.
-* **Window menu**: *Cascade* (overlapping, every title bar
+* **Window menu**: *Open Data Book...* first (see **Data books** below), then *Cascade* (overlapping, every title bar
   visible), *Tile Horizontally* (one above the other, each the full width)
   and *Tile Vertically* (side by side, each the full height).  With many
   windows the tiles make a grid, as in Windows: 4 windows 2 × 2, 6 in 3 strips
   of 2, an uneven number with one window more in the last strips (5 → 1, 2, 2
   — rows for Horizontally, columns for Vertically).  Minimized windows stay
   minimized, a maximized one is tiled too.  Then *Close active window*,
-  *Close all data windows* (the data browsers stay) and the list of windows.
+  *Close all data windows* (the data browsers stay; the data books close too) and the list of windows.
+* **Data books** (user's wish: the basis of worksheets, to grow over time; `core/databook.py`,
+  `processing/book_formulas.py`, `processing/book_statistics.py`, `gui/data_book.py`): `Window ▸ Open Data Book...` opens a
+  new book, "Data book 1", 2… (`MainWindow._new_book_name`: one more than the last opened, never an open book's name).
+  *The book* (`DataBook`, no Qt): sheets (`Sheet`: columns and the rows shown, `DEFAULT_ROWS` at first), each column
+  (`Column`) a short name (A … Z, AA…: unique in its sheet, the names formulas use; a new column takes the first free
+  one), a role in plots (`DESIGNATIONS`: X, Y, Z, X error, Y error, Label, Disregard — "A(X)" in its header), long
+  name, units, comments, formula and cells — each a float, a text or None (empty), none kept after the last value.
+  Cells typed or pasted are read by `parse_cell` (also a decimal comma, "1,5"; "nan" is empty), shown with 10
+  significant digits, edited and copied with every digit (`cell_text`).  Kept as JSON text (`to_text`, `FORMAT`,
+  `FORMAT_VERSION`: a book of a newer version refused).  *The window* (`DataBookWindow`, not a `DataWindow`: the SPM
+  tools, Save As, Batch Export leave it alone): a `SheetView` (QTableView) per sheet in a stack, the sheets as tabs
+  below it (`language.KEEP`: their names are data; + adds one; right click: add, duplicate, rename, delete — never the
+  last; tabs movable).  The model (`SheetModel`) shows the rows *Long Name*, *Units*, *Comments*, *F(x)=* (`HEADERS`,
+  tinted from the palette's base, so in both themes) above the values.  Every line of the table is alike (user's
+  wish: one pixel of one colour, `grid_colour` — `GRID_SHADE` of the text colour on the base, darker than the style's,
+  in both themes): the lines between the cells drawn by the view itself (`SheetView.paintEvent`, Qt's grid off), the
+  column headers and row numbers by `SheetHeader.paintSection` (the base colour, the names of the rows above the values
+  tinted as their cells, bold where a cell is selected, a line right of and below each section and the outer one),
+  the corner by `SheetCorner` (placed over Qt's in `updateGeometries`), the style's frame off; the cells' background
+  fills the whole cell (`CellDelegate`: the style drew it a little inside, a light seam beside each line).  The tab bar
+  of the sheets (`SheetTabs`) draws no base (`setDrawBase(False)`: the Windows 11 style drew an empty white box beside a
+  single tab, user's report) and is as wide as its tabs, + right after them (its `minimumSizeHint` one tab wide: a
+  layout never gives a widget less than its minimum hint, which kept the room of the scroll buttons; they show only
+  when the sheets do not fit).  It keeps its own counts of rows and columns and
+  tells the view of rows and columns added or taken away (`begin…`/`end…`: never a reset during an edit, which would
+  delete the open editor).  A value typed in the last row adds a row below it; a value typed in a computed column takes
+  its formula away.  Keys (the view accepts their `ShortcutOverride` while not editing, so that the main window's Copy,
+  Paste, Delete and F2 Rename Window wait): Ctrl+C copies the cells selected as tab-separated text (whole columns: a
+  first line of their names, "Bias (mV)"), Ctrl+X cuts, Ctrl+V pastes from the current cell (more rows and columns as
+  needed; at the first row, a line of names above numbers — `split_header` — fills the long names and units,
+  `header_parts`), Delete / Backspace clear, Enter goes down (also after an edit: `closeEditor`), F2 edits.  Rows as
+  high as a line of text (`ROW_PADDING`), no word wrap.  **Undo / Redo** (Ctrl+Z / Ctrl+Y in the table, the tool
+  bar, `Process ▸ Undo Last Process` while a book is active): `checkpoint(what)` keeps a copy of the sheets (`Sheet.copy`:
+  the cells' lists copied — numbers and texts need no deeper copy) before every change — a cell typed (not when its
+  value stays the same), a paste, clear, formula, column, row, sheet, import, statistics —, `UNDO_LIMIT` of them; a
+  change that fails takes its checkpoint back (`_drop_checkpoint`); undoing makes the views of the sheets anew
+  (`_show_sheets`).  Right click: Plot (a submenu of the kinds of plots), Statistics on Columns / Rows, Set As, Set
+  Column Values (`ColumnValuesDialog`: the formula checked as typed, the columns and the names and functions listed —
+  a double click puts one in), Fill Column With (row numbers, uniform or normal random numbers), Column Properties
+  (also a double click on a header: `ColumnPropertiesDialog`), Add / Insert / Delete Column (one kept), Insert Rows
+  (the new rows selected) / Delete Rows / Add 10 Rows, Undo, Redo, Copy, Cut, Paste, Clear, Import Text Files, Export
+  Sheet as Text.  *Formulas* (`book_formulas`): an
+  expression of the columns by their short names, checked by the custom fit's checker (`custom_fit._Checker`: numbers,
+  names, arithmetic and the listed functions only — no other code can run) with the row number `i` and the functions of
+  whole columns `COLUMN_FUNCTIONS` (diff, shift, cumsum, deriv, integ, mean, sum, std — of a sample, n − 1 —, median,
+  colmin, colmax, count, rand, randn; and across columns, row by row, the empty cells left out: rowmean, rowsum, rowstd,
+  rowmin, rowmax, rowcount — any number of columns); a name that looks like a column but is not one: "no column D in
+  the sheet".  `set_formula`: a formula of
+  other columns is kept and computed again after every change (`recalculate`: the formula columns in the order they use
+  each other — `_order`, a circle refused before anything changes); a formula of the column itself or with random
+  numbers is applied once.  The rows computed: as many as the longest column used, else the sheet's values, else every
+  row shown (`formula_rows`).  *Plots*: `plot_pairs` takes the plotted columns of the selection (Y, Z, Disregard), each
+  against the X column selected with them, else its own (`Sheet.x_column`: the nearest X on its left, else the first
+  X, else the row numbers); `curves` makes windows of curves (`SpectrumData`, `source_format` "Data book"): the values
+  in SI (`units.parse_unit`: mV → V…; unknown units kept), the rows without X left out, a curve from its first to its
+  last value (empty cells between: gaps), each with its own X when it differs from the first's (`Channel.x`), one
+  window per unit of X; the rows selected only, when cells (not whole columns) are selected.  A Y error column
+  (`Sheet.error_column`: the first one right of a Y column, before the next X or Y) gives the ± errors of its curve: in
+  the channel's meta (`ERRORS_META`, an array on the curve's points in its unit — not a field of `Channel`: the data
+  model and its files stay readable by earlier versions); the window of curves gives them to the curve drawn
+  (`SpectrumWindow.curve_errors` → `data_errors` of its item) only while it shows the curve unprocessed (no curve step,
+  no normalisation, its own unit; `processed_dataset` drops them), and the Curve drawn settings draw them with the error
+  bars "± its own errors" (`LineStyle.errors` "data", `error_values(own=…)`).  A plot opens with a window state
+  (`plot_state`, signal `open_with_state`): every curve shown (a window of curves shows only its dI/dV or first curve
+  at first), and — for a scatter, line + symbol or column plot (`PLOT_KINDS`: the Curve drawn settings' modes) or
+  error bars — drawn settings, from the look saved for new graphs if any (a line plot without errors keeps the window's
+  own look).  *More plots* (user's wish; `ALL_PLOTS`, the order of the tool bar): several curves in one graph
+  (`MULTI_CURVE_KINDS`: Double-Y — the curves after the first on the second axis, `LineStyle.axis` "right" —; the
+  waterfalls — `CurveStyle.stack_x` / `stack_y` from `stack_steps`, about `WATERFALL_X` of the curves' width and twice
+  the tallest one's height in all; Y colour mapping: `colour_by` "value", Z: "curve", both with `WATERFALL_PALETTE`
+  unless the saved look has a palette —; stacked lines: up by `STACK_GAP` × the tallest one's height), panels
+  (`PANEL_KINDS`: 2 × 1, 1 × 2, 2 × 2, 3 × 3 or Stack — `StackDialog`: rows, columns, stacked; `databook.with_panels`
+  marks the dataset — info "Panels" "rows × columns" and "Panel layout", each channel's meta "Panel", curves shared out
+  by `share_out` —, and `create_data_window` opens it as a `PanelsWindow`, also from its files and sessions) and
+  histograms (`processing/book_histograms.py`, no Qt: `bin_edges` — a round width, `nice_width`, near the
+  Freedman–Diaconis one, Sturges' when the quartiles meet, edges on its multiples, at most `MAX_BINS` —, `counts`,
+  `normal_curve`; `histogram_datasets` makes, per unit of the columns, a dataset whose channels say how they are drawn,
+  meta `ROLE_META`: bars, labelled bars, horizontal bars (the pyramid: its counts as the curves' own X, negative to the
+  left), rug, line (a normal curve), cumulative; the stacked histograms: the running sums, the highest first).
+  `plot_state` turns the kind and the roles into drawn settings (each panel its own, its curves numbered in it): the
+  curves' own plot types (`LineStyle.mode`), `bar_width` 1, overlapping bars `OVERLAP_OPACITY`, labels, the counts'
+  axis without sign (`AxisStyle.unsigned`), the cumulative curve on the second axis.  *Choose Columns to Plot* offers
+  every kind (`PLOT_GROUPS`; histograms: no X); the right-click *Plot* menu lists them in sub-menus.  A histogram counts
+  the Y (Z, Disregard) columns selected — an X column only when it is the only one.  *The cells' look* (user's wish;
+  `Sheet.look`, a `SheetLook`: rows of the values from 0, the four rows above them −4 … −1, columns by place): merged
+  cells (`merges`, rectangles; *Merge Cells*, Ctrl+R — `SheetView.MERGE_KEY` taken from the main window like Copy —, the
+  first cell's value kept, the others' emptied after a question; on merged cells it splits them), the lines left out
+  (`hidden`: ("h", row, column) the line above a cell, ("v", …) left of it; *Borders*: `BORDERS`, `set_borders` — Clear
+  Borders hides the lines of the selection, the others show theirs again; every line drawn at first), fill colours
+  (`fills`; *Fill Colour*: the colour chosen last, `databook/fill_colour`, pale presets `FILL_COLOURS`, *Choose Fill
+  Colour*, *No Fill*).  The view shows merges as spans (`apply_spans`, again after rows or columns are put in or taken
+  out — `SheetLook.insert` / `remove` move the look, merges grow or shrink) and draws its grid line by line when the
+  look holds something (`paintEvent`: no line left out nor inside a merge); the model gives the colours
+  (BackgroundRole).  The look stays with the places of the table: sorting moves values only; it is saved in the book's
+  JSON (`look`, only when not empty: older versions read the book without it) and copied with the sheets (Undo).
+  *Sort* (`SORTS`; `Sheet.sort_rows` / `sort_column`, `sorted_order`: numbers before texts going up, texts before
+  numbers going down, empty cells last, stable): the worksheet by the first column selected, each column selected alone
+  (not formula columns), the rows selected by the current cell's column, Custom Sort (`SortDialog`: three keys, every
+  row or those selected, every column or those selected); the formulas computed again after.  *Statistics* (`book_statistics`): Statistics on Columns makes a sheet of values (`column_statistics`: N,
+  missing, mean, SD (n − 1), SE, minimum, median, maximum, range, sum; three label columns), Statistics on Rows adds
+  formula columns (`row_statistics`: `rowmean(B, C)`…; SD a Y error column right after Mean).  *Text files*: Import
+  Text Files reads each file with the generic text reader's rules (`io.general.text_columns.read_table`: separator,
+  decimal comma, names, a line of units) into a sheet (`sheet_from_columns`; `receive_sheets`: the empty sheet of a new
+  book replaced, one change for Undo); Export Sheet as Text writes CSV (commas, quoted when needed) or tabs for .txt /
+  .dat / .tsv (`sheet_text`: a line of titles with units, every digit).  The folder of the last one is kept
+  (`databook/folder`).  The **Data book tool
+  bar** ("Data book:"; `book_rows`, a `ToolRows` as the Curve tool bar's — View ▸ Icon Size, Tool Bar Position and
+  Customize Tool Bars act on it, its layout kept under `toolbars/book_layout`) shows while a book is the active
+  window, its tools in this order (user's wish) — **the plots always last; a new tool of the columns, rows or cells
+  goes before them**: *Undo*, *Redo* ‖ *Import Text Files*, *Export Sheet as Text* ‖ *Sort* (a list:
+  `book_sort_actions`) ‖ *Statistics on Columns*, *Statistics on Rows* ‖ *Merge Cells*, *Borders* (a list, *All
+  Borders* on the button: `book_border_actions`), *Fill Colour* (a list: `book_fill_actions`) — enabled in an empty
+  book too ‖ *XY plot*, *Scatter plot*, *Line + Symbol plot*, *Column plot* (no Y column selected: the columns asked),
+  *Choose Columns to Plot* (`PlotColumnsDialog`: the kind of plot, X or the row numbers, the Y columns ticked, the
+  rows) ‖ *Double-Y*, *Waterfall* (a button with a list: the Y and Z colour mappings), *Stacked Lines by Y Offsets*,
+  *Vertical 2 Panel* (a list: the other panels, Stack), *Histogram* (a list: the eight others) — `book_plot_actions`,
+  icons `icons.book_plot_icon`, tips `data_book.PLOT_TIPS` (`book_actions`, in that order: the tests check it) —
+  enabled while the sheet shown holds values (Import: always; Undo, Redo: when there is something to undo or
+  redo).  **Curve tool bar ▸ Send to Data Book** (`send_curves_to_book`): the curves of the graph clicked
+  last as plotted (its `data_text`: names and units in the header, the values in those units) into a new sheet of the
+  data book used last (else a new book) — the first column and those named "X [curve]" as X columns.  Edit ▸ Copy / Copy Data Matrix copy a book's cells, Window ▸ Rename Window renames it; sessions
+  keep the books (one `.yibook` file each, see *Sessions*); Settings ▸ Ask before discarding asks before a book holding
+  values is closed (also when the program closes).
+* **Windows of panels** (`gui/panels_window.py`; a data book's multi-panel plots and Multi-Panel Histogram): a
+  `PanelsWindow` is a window of curves (`SpectrumWindow`: its list of curves, curve tools and normalisation act on
+  every curve) whose graph is a `PanelFigure` — rows × columns of graphs (`self.plot` the first; the others registered:
+  a click chooses one, Curve drawn settings, Measure, Create window act on it, each keeps its look in the state by its
+  number; `panel_ranges` keeps their zoom).  `update_plot` draws each curve in its panel (`databook.panel_of`), the
+  titles of each panel from its curves; Show average is not offered.  *Stacked* (one column): `setXLink` to the first
+  panel, no gap, the X numbers and title on the lowest only (`_shared_axis`, after every drawing: `after_restyle`),
+  the left axes as wide as the widest (`share_width`: pyqtgraph links views by their place on the screen) and their X
+  prefix following the data (`CurveAxis.shared`: linked views have no automatic range).  Edit ▸ Copy and File ▸
+  Save As take the figure (`picture_view`; `picture_name` "panels" in the messages): pictures (`picture_at`: each
+  panel's `render_view` at its place), SVG / Enhanced Metafile (`vector_parts`: each panel's `clipboard.vector_parts`
+  moved to its place by `moved_svg`), PDF (`export.write_figure_pdf`: each panel rendered at its place); Copy as
+  vector graphics the same (`MainWindow.copy_active`).
 * **View ▸ Grid Workspace** (user's wish; `grid_workspace.py`): the workspace divided into a **grid of panels**, each
   window (data windows and data browsers) fixed in one, to compare windows side by side.  *On*: the windows open put
   in the panels — the grid of the last time, else one made for them as *Tile Vertically* would (`tile_counts`, shared
@@ -314,8 +450,8 @@ for dataset in load_file("path/to/SI1CIT01.CIT"):
     so they stay sharp at the large sizes and on high-resolution screens.
     **Search box** right after the Help menu (`Ctrl+F`): the menu items and manual pages
     matching what is typed drop down at once; Enter runs the tool or opens the page.
-    `View ▸ Customize Tool Bars`: the order, groups and shown tools of the Image and Curve
-    tool bars, kept for the next start.  `Edit ▸ Data Table`: the numbers of the active
+    `View ▸ Customize Tool Bars`: the order, groups and shown tools of the Image, Curve, Data book
+    and main tool bars, kept for the next start.  `Edit ▸ Data Table`: the numbers of the active
     window in a table (an image's values typed by hand: an undoable processing step; curves:
     a new window); `Window ▸ Rename Window` (F2).
     **Programming interface** (menu between Advanced process and Window): routines
@@ -567,7 +703,14 @@ for dataset in load_file("path/to/SI1CIT01.CIT"):
     their points — the yellow square is the start — (**Shift**: horizontal or vertical
     from the next point) or the whole line, and the profile window follows at once (the
     graph rescaled); the profiles also follow the image's processing (e.g. a plane
-    applied afterwards).  The active profile (the one used last, or whose window is
+    applied afterwards).  **The arrow keys** place a line precisely (user's wish): the
+    line drawn last — or clicked, dragged — moves by a pixel of the image (**Shift**:
+    ten), not past the edges; a point of it clicked: that point alone (its square drawn
+    larger); the lines of a Multiple profile move together.  A click elsewhere on the map
+    gives the keys back to the map (a grid's point, a line's cursors: the profile takes
+    them first through a ShortcutOverride, `ProfileManager.arrow_key`); a text chosen
+    on the map keeps them; Alt + arrows stay a lattice's.  The active profile (the one
+    used last, or whose window is
     active) is drawn in the *active profile colour* (green), the others in the
     *default* one.  **A right click on a line** opens a menu: *Add point* (where
     clicked: the line gets one more segment) / *Remove point* (the point clicked; at least
@@ -1454,11 +1597,26 @@ for dataset in load_file("path/to/SI1CIT01.CIT"):
         **symbols** (circle, square, triangles, diamond, pentagon, hexagon, star,
         plus, cross; size; hollow) **on every n-th point** only if wanted (dense
         curves stay readable); **error bars**: ± a value (typed with its unit,
-        e.g. *2 pA*), ± a percentage of the value or ± another curve of the graph
-        (e.g. a standard deviation, point by point), the width of their caps (in %
+        e.g. *2 pA*), ± a percentage of the value, ± another curve of the graph
+        (e.g. a standard deviation, point by point) or ± its own errors (those that
+        come with the curve: a data book's Y error column, while the curve is shown
+        unprocessed — see **Data books**), the width of their caps (in %
         of the spacing of the points; on the points with symbols); the **area
         under the curve filled** down to 0 (opacity); **X and Y offsets** (the
-        names in the legend: *Grid, legend & label*).  The
+        names in the legend: *Grid, legend & label*); its own **plot type**
+        (*Drawn as*, `LineStyle.mode`, `CURVE_MODES`: as the graph, line, symbols,
+        line + symbols, bars, horizontal bars — from X = 0 at each Y —, a rug —
+        `RUG_SYMBOL`, a tick up from each point); its values written at its points
+        (*Write its values*, `labels`: TextItems above them, beside horizontal
+        bars; not over `MAX_LABELS` points).  Bars (`_bar_item`, in the
+        view under the curves: not among the graph's curves) are `bar_width` of
+        the spacing of the points wide (General settings ▸ *Bar width*; touching:
+        a darker edge), their curve's legend sample a square of their colour
+        (its own line and symbols hidden, `_drawn_apart`); the automatic range
+        takes them whole, from 0 (`_bar_rect`, `curves_extent`); bars and rugs
+        stay on the left axis.  An axis can be numbered without sign
+        (*Notation ▸ Without their sign*, `AxisStyle.unsigned`).  The second axis
+        of curves of several names in one unit is numbered in that unit.  The
         legend shows each curve as it is drawn, and a click on it hides the curve
         with its symbols and error bars.
       * *Scale & axis settings*, for each axis (Bottom, Left, Top, Right): show the
@@ -2704,7 +2862,8 @@ for dataset in load_file("path/to/SI1CIT01.CIT"):
       come from that folder; for a `.cpal`, **Save in Nanonis's colour palettes
       folder** (when Nanonis is installed); else (and for a `.pal`) a file is
       chosen.  The settings are kept for the next time.
-  * **Advanced process ▸ Miscellaneous ▸ vdW heterostructures edges...** (no window of data needed; one window, kept
+  * **Advanced process ▸ Miscellaneous ▸ vdW heterostructures edges (Beta)...** (marked Beta in the menu, user's
+    wish: not yet finished nor fully tested — the manual's page says so too; no window of data needed; one window, kept
     open; user's wish; `gui/heterostructure_dialog.py`, `gui/heterostructure_window.py`,
     `processing/heterostructure.py`): the edges of the 2D materials of a van der Waals stack (graphene, hBN,
     graphite…) drawn on its optical picture, from AFM images — which show the stacking, on a small field — and from the
@@ -3391,7 +3550,12 @@ for dataset in load_file("path/to/SI1CIT01.CIT"):
       01 scan.sxm.yidata      one per window: data + header + settings (exact)
       01 scan.sxm.json         the same header and settings, readable as text
       02 ...
+      01 Data book 1.yibook    one per data book: its sheets, columns, values and formulas (JSON text)
     ```
+
+    The data books are listed under `books` in the session's index (with their place, the sheet shown and whether one
+    was the active window); a session without them (older versions) still opens, and an older version opens the
+    windows of a session without its books.  A book loaded while one of its name is open takes a free name.
 
     The original files are not needed any more to reopen the session (the
     folder is about as large as the original files).  Saving again under the
@@ -3550,6 +3714,10 @@ yispm/
   core/                     no GUI code: usable from scripts
     compat.py               what differs between the supported library versions (numpy.trapezoid / trapz)
     data.py                 data model: ImageData, SpectrumData, GridData, Channel, Axis
+    databook.py             data books (Window ▸ Open Data Book): sheets, columns (roles, names, units, cells), cells
+                            typed / pasted / copied, JSON text (.yibook), the columns plotted as curves (SI units),
+                            curves marked to draw in panels (with_panels, panel_layout), the cells' look (merged cells,
+                            borders, fill colours: SheetLook), sorting
     serialize.py            datasets <-> bytes (copy/paste between program windows, .yidata files)
     session.py              File ▸ Session: Name.yisession + Name_files/
     units.py                SI unit parsing/formatting ("500 nm" -> 5e-7 m)
@@ -3566,7 +3734,8 @@ yispm/
     anfatec/                                              (SXM software: parameter file + .int images, _Matrix.dat
                                                           grids, single spectra — header.py, scan.py, spectra.py)
     general/                                              (arrays: .npy/.npz, .mat; pictures as data; generic
-                                                          text data: numbers in columns in .dat / .txt files)
+                                                          text data: numbers in columns in .dat / .txt files — also
+                                                          read_table, a data book's Import)
     others/                                               (less common formats, experimental: see FILE_FORMATS.md)
     native.py               this program's files: .yidata, data matrices saved with a header
     nexus.py                HDF5 / NeXus files: written (File ▸ Save As ▸ HDF5 / NeXus, Batch Export, routines) and read
@@ -3585,6 +3754,12 @@ yispm/
     nonlinear.py            nonlinear fits: the 21 basic functions, starting values, Levenberg–Marquardt, statistics
     custom_fit.py           functions written by the user: formulas checked and compiled (safe), automatic starting
                             values, data quantities, derived parameters, *.yifit files
+    book_formulas.py        the formulas of a data book's columns (F(x)=, Set Column Values): checked as custom_fit's,
+                            functions of whole columns (diff, shift, deriv, integ, mean…) and of rows (rowmean…),
+                            computed again in the order they use each other, circles refused
+    book_statistics.py      Statistics on Columns (a sheet of values) and on Rows (columns of formulas) of a data book
+    book_histograms.py      a data book's histograms: round bins shared by the columns, counts, cumulative percentage,
+                            normal curve, rug, stacked counts, population pyramid — curves saying how they are drawn
     gap.py                  superconducting gap models (BCS ... Maki), thermal / SIS / lock-in broadening, best fit
     kondo.py                Kondo resonance line shapes (Lorentzian, Fano, Frota, Zeeman split), Kondo temperatures
     peaks.py                baselines (constant, anchors, ALS, Shirley, polynomial without a range...), peaks and
@@ -3675,6 +3850,12 @@ yispm/
     line_window.py          line spectroscopy: map + linecuts + waterfall; image tools on the map (processing, axes
                             swapped, new lines made of it: zoom, redimension, recalibrate)
     data_windows.py         image / spectrum / grid viewers (+ what Edit ▸ Copy takes from them)
+    data_book.py            Window ▸ Open Data Book: the window of a data book (sheets as tabs, the table with Long
+                            Name / Units / Comments / F(x)=, keys, menus, Set Column Values, Column Properties, Choose
+                            Columns to Plot, Stack); the looks of its plots (plot_state: Double-Y, waterfalls, panels,
+                            histograms)
+    panels_window.py        a window of curves in panels (rows × columns, stacked with a shared X axis), copied and
+                            saved as one figure (pictures, SVG, PDF, EMF)
     clipboard.py            Edit ▸ Copy...: pictures, SVG, data tables (+ rendering at high resolution)
     export.py               File ▸ Save As...: PNG/TIFF/JPEG (dpi), SVG, PDF, EMF, data files, SPM processed data,
                             HDF5 / NeXus

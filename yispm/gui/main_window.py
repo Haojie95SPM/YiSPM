@@ -47,6 +47,11 @@ from .curve_tools import (CurveDerivativeDialog, CurveMeasurement, CurvePointer,
                           curves_to_image, extracted_line, merge_curves, recalibrated_curves, units_differ,
                           zoomed_curves)
 from .custom_fit_dialog import CustomFitDialog
+from ..core.databook import DataBook, header_parts, parse_table, sheet_from_columns, split_header
+from .data_book import (ALL_PLOTS, FILL_COLOURS, PANEL_KINDS, PLOT_KINDS, PLOT_TIPS, DataBookWindow, colour_swatch,
+                        fill_colour)
+from ..core.databook import BORDERS, SORTS
+from ..processing.book_histograms import HISTOGRAM_KINDS
 from .data_windows import DataWindow, GridWindow, ImagePlot, ImageWindow, SpectrumWindow, create_data_window
 from .fit_tools import CurveFitDialog
 from .gate_dialog import GateMapDialog
@@ -106,6 +111,9 @@ from .icons import (grains_icon, mask_icon, rank_filter_icon, remove_scars_icon,
                     user_manual_icon)
 from .icons import (curvature_icon, distortion_icon, find_peaks_icon, graph_align_icon, graph_level_icon,
                     statistics_icon, text_generator_icon, contour_lines_icon)
+from .icons import (curves_to_book_icon, data_book_icon, export_text_icon, import_text_icon, plot_columns_icon,
+                    statistics_columns_icon, statistics_rows_icon, undo_icon, xy_plot_icon, book_plot_icon,
+                    border_icon, fill_icon, merge_cells_icon, sort_icon)
 from .distortion_tools import DISTORTION_DIALOGS
 from .mfm_tools import MFM_DIALOGS
 from .nanomech_tools import NANO_TOOLS
@@ -384,6 +392,142 @@ class MainWindow(QtWidgets.QMainWindow):
         self.act_rename_window.setStatusTip("Give the active window (and its data) another name: shown in its title "
                                             "bar, in the windows made from it, in sessions and saved files")
         self.addAction(self.act_rename_window)  # (F2 works before the Window menu was ever opened)
+        # Window ▸ Open Data Book (user's wish): a new data book — numbers in columns on sheets, typed, pasted, computed
+        # by formulas and plotted (:mod:`.data_book`), named Data book 1, 2…
+        self.act_open_book = QtGui.QAction(data_book_icon(), "Open Data Book...", self,
+                                           triggered=lambda: self.open_data_book())
+        self.act_open_book.setStatusTip("A new data book (Data book 1, 2…): columns of numbers on sheets — typed, "
+                                        "pasted from a spreadsheet or computed by formulas — plotted as windows of "
+                                        "curves (Data book tool bar ▸ XY plot)")
+        self._book_count = 0  # (the number of the last book opened: the next one is called Data book n + 1)
+        # The Data book tool bar (user's wish): Undo / Redo, the plots (XY = a line, scatter, line + symbol, columns;
+        # Choose Columns to Plot), Statistics on Columns / Rows, Import / Export of text files
+        self.act_book_plot = QtGui.QAction(xy_plot_icon("lines"), "XY plot", self,
+                                           triggered=lambda: self.plot_book("lines"))
+        self.act_book_plot.setStatusTip("Plot the columns selected in the active data book as lines in a window of "
+                                        "curves: each Y column against its X column (the X selected with them, else "
+                                        "its own), a Y error column after it as its error bars, the rows selected — "
+                                        "with no Y column selected, choose the columns")
+        self.act_book_scatter = QtGui.QAction(xy_plot_icon("circles"), "Scatter plot", self,
+                                              triggered=lambda: self.plot_book("circles"))
+        self.act_book_scatter.setStatusTip("Plot the columns selected in the active data book as points (symbols, no "
+                                           "line), each Y column against its X column, with its error bars")
+        self.act_book_line_symbol = QtGui.QAction(xy_plot_icon("lines_circles"), "Line + Symbol plot", self,
+                                                  triggered=lambda: self.plot_book("lines_circles"))
+        self.act_book_line_symbol.setStatusTip("Plot the columns selected in the active data book as lines through "
+                                               "their points (symbols), each Y column against its X column, with its "
+                                               "error bars")
+        self.act_book_columns = QtGui.QAction(xy_plot_icon("bars"), "Column plot", self,
+                                              triggered=lambda: self.plot_book("bars"))
+        self.act_book_columns.setStatusTip("Plot the columns selected in the active data book as columns (bars from "
+                                           "zero), each Y column against its X column")
+        self.act_book_plot_setup = QtGui.QAction(plot_columns_icon(), "Choose Columns to Plot...", self,
+                                                 triggered=lambda: self.plot_book(choose=True))
+        self.act_book_plot_setup.setStatusTip("Choose the kind of plot, the X column (or the row numbers), the Y columns "
+                                              "and the rows of the active data book to plot as a window of curves")
+        self.act_book_column_stats = QtGui.QAction(statistics_columns_icon(), "Statistics on Columns", self,
+                                                   triggered=lambda: self.book_statistics(rows=False))
+        self.act_book_column_stats.setStatusTip("A new sheet with the statistics of each column selected in the active "
+                                                "data book: N, missing values, mean, standard deviation, standard error, "
+                                                "minimum, median, maximum, range, sum")
+        self.act_book_row_stats = QtGui.QAction(statistics_rows_icon(), "Statistics on Rows", self,
+                                                triggered=lambda: self.book_statistics(rows=True))
+        self.act_book_row_stats.setStatusTip("Columns added to the active data book with the mean, standard deviation "
+                                             "(as a Y error column), standard error, minimum, maximum and number of "
+                                             "values of each row of the columns selected — formulas that follow the "
+                                             "values")
+        self.act_book_import = QtGui.QAction(import_text_icon(), "Import Text Files...", self,
+                                             triggered=lambda: self.book_files(export=False))
+        self.act_book_import.setStatusTip("Files of numbers in columns (CSV, tab- or space-separated, .txt, .dat…) "
+                                          "into the active data book, a sheet each — the names and units of the "
+                                          "columns read from the file")
+        self.act_book_export = QtGui.QAction(export_text_icon(), "Export Sheet as Text...", self,
+                                             triggered=lambda: self.book_files(export=True))
+        self.act_book_export.setStatusTip("The sheet shown in the active data book as a CSV file (commas) or a text "
+                                          "file (tabs): a line of the columns' names and units, then every value")
+        self.act_book_undo = QtGui.QAction(undo_icon(), "Undo", self, triggered=lambda: self.book_undo(redo=False))
+        self.act_book_undo.setStatusTip("Take back the last change to the active data book (Ctrl+Z)")
+        self.act_book_redo = QtGui.QAction(undo_icon(redo=True), "Redo", self,
+                                           triggered=lambda: self.book_undo(redo=True))
+        self.act_book_redo.setStatusTip("Make again the change of the active data book taken back last (Ctrl+Y)")
+        # Several curves in one graph, panels and histograms (user's wish): Double-Y, Stacked Lines by Y Offsets, and
+        # buttons with a list (the waterfalls, the panels, the histograms) — :data:`.data_book.ALL_PLOTS`
+        self.book_plot_actions = {
+            key: QtGui.QAction(book_plot_icon(key), name + ("..." if key == "panels_stack" else ""), self,
+                               triggered=lambda *_args, k=key: self.plot_book(k))
+            for key, name in ALL_PLOTS.items() if key not in PLOT_KINDS}
+        for key, action in self.book_plot_actions.items():
+            action.setStatusTip(PLOT_TIPS[key])
+        # The look of the cells and sorting (user's wish): Merge Cells, Borders (All Borders on the button), Fill Colour
+        # (the colour chosen last on the button), Sort (Sort Worksheet Ascending on the button)
+        self.act_book_merge = QtGui.QAction(merge_cells_icon(), "Merge Cells", self,
+                                            triggered=lambda: self._with_book(lambda book: book.merge_cells()))
+        self.act_book_merge.setStatusTip("Merge the cells selected in the active data book into one cell, or split merged "
+                                         "cells again (Ctrl+R)")
+        border_tips = {"none": "Leave out every line of the cells selected in the active data book",
+                       "all": "Draw every line of the cells selected in the active data book (as at first)"}
+        self.book_border_actions = {}
+        for key in ("all", *[k for k in BORDERS if k != "all"]):  # (All Borders on the button, user's wish)
+            action = QtGui.QAction(border_icon(key), BORDERS[key], self,
+                                   triggered=lambda *_args, k=key: self._with_book(lambda book: book.set_borders(k)))
+            action.setStatusTip(border_tips.get(key, f"{BORDERS[key]} of the cells selected in the active data book: "
+                                                     "those lines drawn (Clear Borders leaves lines out)"))
+            self.book_border_actions[key] = action
+        self.act_book_fill = QtGui.QAction(fill_icon(fill_colour()), "Fill Colour", self,
+                                           triggered=lambda: self._with_book(lambda book: book.fill_cells(fill_colour())))
+        self.act_book_fill.setStatusTip("Fill the cells selected in the active data book with the colour chosen last")
+        self.book_fill_actions = [self.act_book_fill]
+        for name, colour in FILL_COLOURS.items():
+            action = QtGui.QAction(colour_swatch(colour), name, self,
+                                   triggered=lambda *_args, c=colour: self._with_book(lambda book: book.fill_cells(c)))
+            action.setStatusTip(f"Fill the cells selected in the active data book with a pale {name.lower()}")
+            self.book_fill_actions.append(action)
+        choose = QtGui.QAction("Choose Fill Colour...", self, triggered=self.choose_book_fill)
+        choose.setStatusTip("Choose the colour of the cells selected in the active data book (Fill Colour gives it "
+                            "from then on)")
+        no_fill = QtGui.QAction(fill_icon(None), "No Fill", self,
+                                triggered=lambda: self._with_book(lambda book: book.fill_cells(None)))
+        no_fill.setStatusTip("Take the colour of the cells selected in the active data book away")
+        self.book_fill_actions += [choose, no_fill]
+        sort_tips = {
+            "sheet_up": "Sort the rows of the active data book's sheet by the column selected, from the lowest value "
+                        "(numbers, then texts; empty cells last) — every column moved with them",
+            "sheet_down": "Sort the rows of the active data book's sheet by the column selected, from the highest value "
+                          "— every column moved with them",
+            "columns_up": "Sort each column selected in the active data book alone, from the lowest value",
+            "columns_down": "Sort each column selected in the active data book alone, from the highest value",
+            "range_up": "Sort the rows of the cells selected in the active data book by their first column (the "
+                        "current cell's), from the lowest value — the other columns left as they are",
+            "range_down": "Sort the rows of the cells selected in the active data book by their first column (the "
+                          "current cell's), from the highest value — the other columns left as they are",
+            "custom": "Sort the rows of the active data book's sheet by up to three columns, each ascending or "
+                      "descending, every row or those selected"}
+        self.book_sort_actions = {
+            key: QtGui.QAction(sort_icon(key), text + ("..." if key == "custom" else ""), self,
+                               triggered=lambda *_args, k=key: self._with_book(lambda book: book.sort(k)))
+            for key, text in SORTS.items()}
+        for key, action in self.book_sort_actions.items():
+            action.setStatusTip(sort_tips[key])
+        self.book_format_actions = [self.act_book_merge, *self.book_border_actions.values(), *self.book_fill_actions]
+        # (in the tool bar's order: Undo and Redo first, user's wish)
+        # (in the tool bar's order, user's wish: Undo, Redo, the text files, Sort, the statistics, the look of the cells,
+        # then the plots — always last: new tools of the columns, rows or cells go before them)
+        self.book_actions = [self.act_book_undo, self.act_book_redo, self.act_book_import, self.act_book_export,
+                             *self.book_sort_actions.values(), self.act_book_column_stats, self.act_book_row_stats,
+                             *self.book_format_actions, self.act_book_plot, self.act_book_scatter,
+                             self.act_book_line_symbol, self.act_book_columns, self.act_book_plot_setup,
+                             *self.book_plot_actions.values()]
+        for action in self.book_actions:
+            action.setToolTip(f"<b>{action.iconText()}</b><br>{action.statusTip()}")
+            action.setEnabled(False)
+        # Curve tool bar ▸ Send to Data Book (user's wish): the curves of a graph into a data book
+        self.act_curves_to_book = QtGui.QAction(curves_to_book_icon(), "Send to Data Book", self,
+                                                triggered=lambda: self.send_curves_to_book())
+        self.act_curves_to_book.setStatusTip("The curves of the graph clicked last, as plotted, into a data book — a new "
+                                             "sheet of the data book used last, or a new book: an X column and a Y "
+                                             "column for each curve, with their names and units")
+        self.act_curves_to_book.setToolTip(f"<b>{self.act_curves_to_book.iconText()}</b><br>"
+                                           f"{self.act_curves_to_book.statusTip()}")
         # Window menu: arrange the windows of the workspace
         self.act_cascade = QtGui.QAction(window_layout_icon("cascade"), "&Cascade", self,
                                          triggered=lambda: self.cascade_windows())
@@ -902,8 +1046,9 @@ class MainWindow(QtWidgets.QMainWindow):
         self._palette_generators: dict[str, PaletteGeneratorDialog] = {}  # source -> its window (one each)
         self.misc_menu.addSeparator()
         # vdW heterostructures edges (user's wish): the edges of the 2D materials of a stack drawn on its optical
-        # picture, from AFM images of it and from the picture (one window, kept open)
-        self.act_vdw_edges = self.misc_menu.addAction("&vdW heterostructures edges...",
+        # picture, from AFM images of it and from the picture (one window, kept open) — marked Beta (user's wish: not
+        # yet finished nor fully tested)
+        self.act_vdw_edges = self.misc_menu.addAction("&vdW heterostructures edges (Beta)...",
                                                       lambda: self.heterostructure_dialog())
         self.act_vdw_edges.setStatusTip(
             "vdW heterostructures edges: the edges of the 2D materials of a van der Waals stack (graphene, hBN, "
@@ -3278,7 +3423,11 @@ class MainWindow(QtWidgets.QMainWindow):
 
     def undo_process(self) -> None:
         """Undo the last step: image processing of an image, curve processing of spectra (a grid: of its maps or
-        of its spectra, the last one applied)."""
+        of its spectra, the last one applied); a data book: its last change."""
+        book = self.active_book()
+        if book is not None:
+            book.undo()
+            return
         widget = self.active_data_window()
         if isinstance(widget, (GridWindow, LineWindow)):
             if not widget.undo_last():
@@ -4184,21 +4333,49 @@ class MainWindow(QtWidgets.QMainWindow):
             [self.act_point_measure, self.act_measure, self.act_fourier, self.act_find_peaks, self.act_statistics,
              self.act_localize],
             [self.act_merge_curves, self.act_subtract_curve, self.act_graph_align, self.act_average_line,
-             self.act_average_spectrum, self.act_extract_line, self.act_curve_to_image, self.act_duplicate]]
+             self.act_average_spectrum, self.act_extract_line, self.act_curve_to_image, self.act_curves_to_book,
+             self.act_duplicate]]
         self._curve_tool_groups = [[self._tool_action(item) for item in group] for group in curve_groups]
 
-        # The second rows of the image tools (View ▸ Full image toolbar) and of the curve tools, below the tool bars
-        # (one line: only one of them shows at a time); more rows below them when needed (_extra_tool_row) — columns
-        # beside them with the tool bars on the left or the right (View ▸ Tool Bar Position)
+        # The Data book tool bar (user's wish): the tools of the active data book — XY plot (Choose Columns to Plot in
+        # its list), more to come; shown, as the others, while a data book is the active window
+        self.book_toolbar = bar("Data book tools", "Data book:", "Tools for the active data book", icons=True)
+        # (user's wish: Undo and Redo first, the text files right after them, then Sort, the statistics and the look of
+        # the cells; the plots always last — lines and symbols, several curves, panels, histograms. A new tool of the
+        # columns, rows or cells goes before the plots)
+        plots = self.book_plot_actions
+        self.book_waterfall_button = self._dropdown_button([plots[k] for k in ("waterfall", "waterfall_y",
+                                                                               "waterfall_z")])
+        self.book_panels_button = self._dropdown_button([plots[k] for k in PANEL_KINDS])
+        self.book_histogram_button = self._dropdown_button([plots[k] for k in HISTOGRAM_KINDS])
+        book_groups = [[self.act_book_undo, self.act_book_redo],
+                       [self.act_book_import, self.act_book_export],
+                       [self._dropdown_button(list(self.book_sort_actions.values()))],
+                       [self.act_book_column_stats, self.act_book_row_stats],
+                       [self.act_book_merge, self._dropdown_button(list(self.book_border_actions.values())),
+                        self._dropdown_button(self.book_fill_actions)],
+                       [self.act_book_plot, self.act_book_scatter, self.act_book_line_symbol, self.act_book_columns,
+                        self.act_book_plot_setup],
+                       [plots["double_y"], self.book_waterfall_button, plots["stacked_lines"],
+                        self.book_panels_button, self.book_histogram_button]]
+        self._book_tool_groups = [[self._tool_action(item) for item in group] for group in book_groups]
+
+        # The second rows of the image tools (View ▸ Full image toolbar), of the curve tools and of the data book tools,
+        # below the tool bars (one line: only one of them shows at a time); more rows below them when needed
+        # (_extra_tool_row) — columns beside them with the tool bars on the left or the right (View ▸ Tool Bar Position)
         self.addToolBarBreak(self._qt_tool_bar_area())
         self.image_toolbar_2 = bar("Image tools 2", None, "The image tools that do not fit on the row above "
                                    "(View ▸ Full image toolbar)")
         self.curve_toolbar_2 = bar("Curve tools 2", None, "The curve tools that do not fit on the row above",
                                    icons=True)
+        self.book_toolbar_2 = bar("Data book tools 2", None, "The data book tools that do not fit on the row above",
+                                  icons=True)
         self.image_rows = ToolRows([self.image_toolbar, self.image_toolbar_2], self._image_tool_groups,
                                    lambda number: self._extra_tool_row("Image tools", number), self)
         self.curve_rows = ToolRows([self.curve_toolbar, self.curve_toolbar_2], self._curve_tool_groups,
                                    lambda number: self._extra_tool_row("Curve tools", number, icons=True), self)
+        self.book_rows = ToolRows([self.book_toolbar, self.book_toolbar_2], self._book_tool_groups,
+                                  lambda number: self._extra_tool_row("Data book tools", number, icons=True), self)
         self.act_full_image_toolbar = QtGui.QAction("Full image toolbar", self, checkable=True)
         self.act_full_image_toolbar.setStatusTip("Every image tool shown: when the Image tool bar is wider than the "
                                                  "window, the tools that do not fit go to the rows below it (instead "
@@ -4259,13 +4436,14 @@ class MainWindow(QtWidgets.QMainWindow):
 
     # ---------------------------------------------- View ▸ Customize Tool Bars (user's wish)
     TOOL_LAYOUT_KEYS = {"Image tool bar": "toolbars/image_layout", "Curve tool bar": "toolbars/curve_layout",
-                        "Main tool bar": "toolbars/main_layout"}
+                        "Data book tool bar": "toolbars/book_layout", "Main tool bar": "toolbars/main_layout"}
 
     def _tool_bars(self) -> dict[str, tuple[Callable[[list[list[QtGui.QAction]]], None], list[list[QtGui.QAction]]]]:
         """{name: (what lays its groups of tools out on it, the program's groups of tools)} — the tabs of Customize
         Tool Bars in this order (it opens on the Image tools, as before the main tool bar was in it)."""
         return {"Image tool bar": (self.image_rows.set_groups, self._image_tool_groups),
                 "Curve tool bar": (self.curve_rows.set_groups, self._curve_tool_groups),
+                "Data book tool bar": (self.book_rows.set_groups, self._book_tool_groups),
                 "Main tool bar": (self._fill_main_toolbar, self._main_tool_groups)}
 
     def _fill_main_toolbar(self, groups: list[list[QtGui.QAction]]) -> None:
@@ -4335,8 +4513,9 @@ class MainWindow(QtWidgets.QMainWindow):
         full = self.act_full_image_toolbar.isChecked()
         if not full or self.image_rows.shown:
             self.image_rows.fit(full, room(self.image_rows))
-        if self.curve_rows.shown:
-            self.curve_rows.fit(True, room(self.curve_rows))
+        for rows in (self.curve_rows, self.book_rows):
+            if rows.shown:
+                rows.fit(True, room(rows))
 
     def resizeEvent(self, event):  # noqa: N802 (Qt name)
         super().resizeEvent(event)
@@ -4487,7 +4666,7 @@ class MainWindow(QtWidgets.QMainWindow):
         self.icon_size_actions[name].setChecked(True)
         self.settings.setValue(TOOL_ICON_SIZE_KEY, name)
         size = self._tool_icon_size()
-        for toolbar in (*self.image_rows.rows, *self.curve_rows.rows):
+        for toolbar in (*self.image_rows.rows, *self.curve_rows.rows, *self.book_rows.rows):
             toolbar.setIconSize(size)
         for button in (*self._dropdown_buttons, self.view_button):
             button.setIconSize(size)
@@ -4509,18 +4688,18 @@ class MainWindow(QtWidgets.QMainWindow):
 
     def _tool_bar_lines(self) -> list[list[QtWidgets.QToolBar]]:
         """Every tool bar on its line — a row at the top or the bottom, a column on the left or the right —, from the
-        window's edge: the main tool bar with the first row of the Image and Curve tools (only one of them shows at a
-        time), then their other rows, the image's and the curve's of one number on one line."""
-        image, curve = self.image_rows.rows, self.curve_rows.rows
-        lines = [[self.main_toolbar, image[0], curve[0]]]
-        for number in range(1, max(len(image), len(curve))):
-            lines.append([rows[number] for rows in (image, curve) if number < len(rows)])
+        window's edge: the main tool bar with the first row of the Image, Curve and Data book tools (only one of them
+        shows at a time), then their other rows, those of one number on one line."""
+        image, curve, book = self.image_rows.rows, self.curve_rows.rows, self.book_rows.rows
+        lines = [[self.main_toolbar, image[0], curve[0], book[0]]]
+        for number in range(1, max(len(image), len(curve), len(book))):
+            lines.append([rows[number] for rows in (image, curve, book) if number < len(rows)])
         return lines
 
     def _show_tool_bar_titles(self) -> None:
-        """The titles "Image:" and "Curve:" on the tool bars lying at the top or the bottom; standing on the left or
-        the right, none (the columns as narrow as their buttons)."""
-        for rows in (self.image_rows, self.curve_rows):
+        """The titles "Image:", "Curve:" and "Data book:" on the tool bars lying at the top or the bottom; standing on
+        the left or the right, none (the columns as narrow as their buttons)."""
+        for rows in (self.image_rows, self.curve_rows, self.book_rows):
             if rows.title is not None:
                 rows.title.setVisible(not self._tool_bars_vertical())
 
@@ -4560,15 +4739,18 @@ class MainWindow(QtWidgets.QMainWindow):
             timer.start()
 
     def _update_tool_context(self, *_args) -> None:
-        """Show the tool bar matching the active window and the plot clicked last in it."""
+        """Show the tool bar matching the active window and the plot clicked last in it (a data book: its own)."""
         widget = self.active_data_window()
         kind = widget.plot_kind() if widget is not None and widget.active_plot() is not None else None
+        book = self.active_book() is not None
         self.image_rows.show(kind == "image")
         self.curve_rows.show(kind == "curve")
-        if kind in ("image", "curve"):
+        self.book_rows.show(book)
+        if kind in ("image", "curve") or book:
             self._tool_rows_timer.start()  # (the rows as the window's width wants them)
         self._update_process_actions()
         self._update_curve_actions()
+        self._update_book_actions()
 
     def _update_curve_actions(self) -> None:
         widget = self.active_data_window()
@@ -4616,6 +4798,7 @@ class MainWindow(QtWidgets.QMainWindow):
         self.act_average_spectrum.setEnabled(isinstance(widget, (GridWindow, LineWindow)))
         self.act_extract_line.setEnabled(shown > 0)
         self.act_curve_to_image.setEnabled(shown >= 2)
+        self.act_curves_to_book.setEnabled(graph is not None)
         self._update_map_reading()  # (a curve tool may have stopped Measure data: they share the read-out line)
 
     def _update_map_reading(self) -> None:
@@ -4707,6 +4890,8 @@ class MainWindow(QtWidgets.QMainWindow):
     def _update_window_menu(self) -> None:
         menu = self.window_menu
         menu.clear()
+        menu.addAction(self.act_open_book)  # (user's wish: first)
+        menu.addSeparator()
         menu.addActions([self.act_cascade, self.act_tile_horizontal, self.act_tile_vertical])
         menu.addSeparator()
         menu.addAction("Close active window", self.mdi.closeActiveSubWindow)
@@ -4885,6 +5070,154 @@ class MainWindow(QtWidgets.QMainWindow):
             self._apply_preview_cache(representation.current())
         self.statusBar().showMessage(f"{name} previews", 3000)
 
+    # ------------------------------------------------------------ data books (user's wish)
+    def data_books(self) -> list[QtWidgets.QMdiSubWindow]:
+        """The windows of the data books, in the order they were opened."""
+        return [w for w in self.mdi.subWindowList(QtWidgets.QMdiArea.WindowOrder.CreationOrder)
+                if isinstance(w.widget(), DataBookWindow) and not w.isHidden()]
+
+    def active_book(self) -> DataBookWindow | None:
+        """The data book of the active window (None: the active window is not one)."""
+        window = self.mdi.currentSubWindow()
+        widget = window.widget() if window else None
+        return widget if isinstance(widget, DataBookWindow) else None
+
+    def _new_book_name(self) -> str:
+        """Data book 1, 2…: one more than the last book opened, never the name of an open one."""
+        used = {window.widget().book.name for window in self.data_books()}
+        number = self._book_count + 1
+        while f"Data book {number}" in used:
+            number += 1
+        self._book_count = number
+        return f"Data book {number}"
+
+    def open_data_book(self, book: DataBook | None = None, geometry: tuple[int, int, int, int] | None = None,
+                       state: dict | None = None, minimized: bool = False,
+                       maximized: bool = False) -> QtWidgets.QMdiSubWindow:
+        """Window ▸ Open Data Book (user's wish): a new data book, "Data book n" — or ``book`` (a session's, with its
+        window's place and sheet shown) — in its window (:class:`.data_book.DataBookWindow`): its tool bar shows while
+        it is the active window, its plots open as windows of curves."""
+        if book is None:
+            book = DataBook(name=self._new_book_name())
+        widget = DataBookWindow(book)
+        widget.open_with_state.connect(lambda dataset, state: self.open_window_with_state(dataset, state))
+        widget.status.connect(lambda text: self.statusBar().showMessage(text, 10000))
+        widget.changed.connect(self._update_book_actions)
+        window = self.mdi.addSubWindow(widget)
+        window.setWindowIcon(data_book_icon())
+        window.setAttribute(QtCore.Qt.WidgetAttribute.WA_DeleteOnClose)
+        window.installEventFilter(self)  # (Settings ▸ Ask before discarding: a book holding values)
+        if geometry is not None:
+            window.setGeometry(*geometry)
+        else:
+            window.resize(self._opening_size(window, widget))
+        if state:
+            widget.apply_view_state(state)
+        if maximized:
+            window.showMaximized()
+        elif minimized:
+            window.showMinimized()
+        else:
+            window.show()
+        self.mdi.setActiveSubWindow(window)
+        widget.current_view().setFocus()
+        self._update_edit_actions()
+        self._update_tool_context()
+        self.statusBar().showMessage(f"{book.name}: type or paste numbers in its columns, A(X), B(Y)…; select the Y "
+                                     "columns, then Data book tool bar ▸ XY plot", 10000)
+        return window
+
+    def _book_or_tell(self) -> DataBookWindow | None:
+        book = self.active_book()
+        if book is None:
+            self.statusBar().showMessage("Select a data book first (Window ▸ Open Data Book)", 5000)
+        return book
+
+    def plot_book(self, kind: str = "lines", choose: bool = False) -> list:
+        """Data book tool bar ▸ XY plot, Scatter, Line + Symbol, Column plot, Double-Y, the waterfalls, Stacked Lines by
+        Y Offsets, the panels, the histograms (``kind``: a key of :data:`.data_book.ALL_PLOTS`) or Choose Columns to
+        Plot (``choose``): the columns of the active data book as windows of curves (:meth:`.DataBookWindow.plot`).
+        The datasets opened."""
+        book = self._book_or_tell()
+        if book is None:
+            return []
+        return book.plot_dialog(kind) if choose else book.plot(kind=kind)
+
+    def _with_book(self, act) -> object:
+        """``act`` on the active data book (else a word in the status bar); what it gives."""
+        book = self._book_or_tell()
+        return None if book is None else act(book)
+
+    def choose_book_fill(self) -> bool:
+        """Data book tool bar ▸ Fill Colour ▸ Choose Fill Colour: the colour chosen fills the cells selected, and is
+        the one on the button from then on."""
+        done = bool(self._with_book(lambda book: book.choose_fill_colour()))
+        self.act_book_fill.setIcon(fill_icon(fill_colour()))
+        return done
+
+    def book_statistics(self, rows: bool) -> object:
+        """Data book tool bar ▸ Statistics on Columns / on Rows (``rows``) of the active data book."""
+        book = self._book_or_tell()
+        if book is None:
+            return None
+        return book.statistics_on_rows() if rows else book.statistics_on_columns()
+
+    def book_files(self, export: bool) -> object:
+        """Data book tool bar ▸ Import Text Files / Export Sheet as Text (``export``) of the active data book."""
+        book = self._book_or_tell()
+        if book is None:
+            return None
+        return book.export_sheet() if export else book.import_files()
+
+    def book_undo(self, redo: bool = False) -> bool:
+        """Data book tool bar ▸ Undo / Redo (``redo``) of the active data book."""
+        book = self._book_or_tell()
+        if book is None:
+            return False
+        return book.redo() if redo else book.undo()
+
+    def _update_book_actions(self, *_args) -> None:
+        """The Data book tool bar: its tools usable while the active data book holds numbers (Import: always; Undo,
+        Redo: when there is something to take back, to make again)."""
+        book = self.active_book()
+        values = book is not None and book.can_plot()
+        for action in self.book_actions:
+            action.setEnabled(values)
+        for action in (self.act_book_import, *self.book_format_actions):  # (also in an empty book: e.g. its names)
+            action.setEnabled(book is not None)
+        if getattr(self, "_fill_shown", None) != fill_colour():  # (a colour chosen in a book's menu: on the button)
+            self._fill_shown = fill_colour()
+            self.act_book_fill.setIcon(fill_icon(self._fill_shown))
+        self.act_book_undo.setEnabled(book is not None and book.can_undo())
+        self.act_book_redo.setEnabled(book is not None and book.can_redo())
+
+    def send_curves_to_book(self) -> DataBookWindow | None:
+        """Curve tool bar ▸ Send to Data Book (user's wish): the curves of the graph clicked last, as plotted (their
+        processing applied), into a data book — a new sheet of the data book used last, else of a new one —: an X
+        column, and a Y column for each curve (a curve with its own X values: its X column before it), with their
+        names and units (as Edit ▸ Copy gives the numbers).  The book."""
+        widget, graph = self.active_data_window(), self.active_curve_graph()
+        if widget is None or graph is None:
+            self.statusBar().showMessage("Send to Data Book: click a graph of curves first", 5000)
+            return None
+        text, _description = widget.data_text(graph, digits=17, header=True)
+        titles, rows = split_header(parse_table(text))
+        if not rows or not titles:
+            self.statusBar().showMessage("Send to Data Book: the graph shows no curve", 5000)
+            return None
+        x_name = header_parts(titles[0])[0]
+        x_columns = [k for k, title in enumerate(titles) if k == 0 or header_parts(title)[0].startswith(f"{x_name} [")]
+        sheet = sheet_from_columns(widget.dataset.name, titles, rows, x_columns)
+        windows = [w for w in self.mdi.subWindowList(QtWidgets.QMdiArea.WindowOrder.ActivationHistoryOrder)
+                   if isinstance(w.widget(), DataBookWindow) and not w.isHidden()]
+        window = windows[-1] if windows else self.open_data_book()
+        book = window.widget()
+        [made] = book.receive_sheets([sheet], f"{sheet.name} sent from a window of curves")
+        self.mdi.setActiveSubWindow(window)
+        self.statusBar().showMessage(f"{len(titles) - len(x_columns)} curve(s) of {widget.dataset.name} sent to "
+                                     f"{book.book.name} ▸ {made.name}", 8000)
+        return book
+
     # ------------------------------------------------------------------ edit
     def active_data_window(self) -> DataWindow | None:
         # currentSubWindow, unlike activeSubWindow, stays set while the program is not in focus.
@@ -4896,6 +5229,9 @@ class MainWindow(QtWidgets.QMainWindow):
         window = self.active_data_window()
         for action in [*self.copy_actions, self.act_save_as, self.act_data_table, self.act_rename_window]:
             action.setEnabled(window is not None)
+        if self.active_book() is not None:  # (a data book: its cells copied, its name changed)
+            for action in (self.act_copy, self.act_copy_data, self.act_rename_window):
+                action.setEnabled(True)
         self.act_batch_export.setEnabled(bool(self.batch_export_windows()))
         self.act_export_video.setEnabled(window is not None and frame_source(window) is not None)
         # Only windows with a map (image, grid, line spectroscopy) have a colour scale bar.
@@ -4932,7 +5268,20 @@ class MainWindow(QtWidgets.QMainWindow):
 
     def rename_window(self, name: str | None = None) -> bool:
         """Window ▸ Rename Window (user's wish): another name for the active window and its data (asked; ``name``: given
-        instead).  False: nothing renamed."""
+        instead).  False: nothing renamed.  A data book: the book's name."""
+        book = self.active_book()
+        if book is not None:
+            if name is None:
+                name, ok = QtWidgets.QInputDialog.getText(self, "Rename Window", "New name of the data book:",
+                                                          QtWidgets.QLineEdit.EchoMode.Normal, book.book.name)
+                if not ok:
+                    return False
+            name, old = name.strip(), book.book.name
+            if not name or name == old:
+                return False
+            book.rename(name)
+            self.statusBar().showMessage(f"“{old}” renamed “{name}”", 5000)
+            return True
         widget = self.active_data_window()
         if widget is None:
             self.statusBar().showMessage("Select a data window first", 4000)
@@ -5000,8 +5349,12 @@ class MainWindow(QtWidgets.QMainWindow):
         curves also carries its numbers (:func:`.clipboard.copy_plot`).  Every
         copy also carries the window itself, for Edit ▸ Paste.  The marks of
         Localize acquisition (crosses, lines, boxes) are copied with an image,
-        without the names of the files nor their handles.
+        without the names of the files nor their handles.  A data book: its cells selected (Copy, Copy Data Matrix).
         """
+        book = self.active_book()
+        if book is not None:
+            book.copy()
+            return
         widget = self.active_data_window()
         plot = widget.active_plot() if widget is not None else None
         view = widget.picture_view() if widget is not None else None
@@ -5016,10 +5369,20 @@ class MainWindow(QtWidgets.QMainWindow):
         payload = lambda: clipboard.window_payload(dataset, state)  # noqa: E731  (built on demand)
         is_map = isinstance(plot, ImagePlot)
         view = widget.picture_view()
-        if mode != "data" and view is not None:  # the 3D view, as shown
+        shown = getattr(view, "picture_name", "3D view")  # (a 3D view, or the panels of a window of panels)
+        if mode in ("vector", "vector_scale") and hasattr(view, "vector_parts"):  # the panels as vector graphics
+            try:
+                parts, size = view.vector_parts()
+                kind = clipboard.copy_vector(plot, self, payload, parts, size, view.picture_at(*size))
+            except Exception as exc:  # shown to the user instead of only printed to the console
+                QtWidgets.QMessageBox.warning(self, "Copy", f"Could not copy:\n{type(exc).__name__}: {exc}")
+                return
+            self.statusBar().showMessage(f"Copied the {shown} as vector graphics ({kind}) to the clipboard", 6000)
+            return
+        if mode != "data" and view is not None:  # the 3D view (the panels), as shown
             image = view.picture()
             clipboard.copy_image(image, payload)
-            self.statusBar().showMessage(f"Copied the 3D view ({image.width()}×{image.height()})", 6000)
+            self.statusBar().showMessage(f"Copied the {shown} ({image.width()}×{image.height()})", 6000)
             return
         try:
             if mode == "map" and is_map:
@@ -5472,11 +5835,13 @@ class MainWindow(QtWidgets.QMainWindow):
         """A line drawn: each image's profile along it in a new window "Profile n from …" next to the image (a grid's
         or a line spectroscopy's map too).  The line stays on the image (numbered) until that window is closed, and
         can be edited there (drag its points, right click: :mod:`.profiles`); the lines of one Multiple profile are
-        edited together.  The image stays active, ready for the next line.  Settings ▸ Profile:
-        autotile after Multiple profile."""
+        edited together.  The image stays active, ready for the next line; the arrow keys move the line drawn on it
+        (user's wish; the others of a Multiple profile with it).  Settings ▸ Profile: autotile after Multiple
+        profile."""
         windows = []
         by_plot = {id(plot): (start, end) for plot, start, end in lines}
         group: list = []  # (the profiles of one line of Multiple profile: edited together)
+        drawn = None  # (the profile on the image the line was drawn on)
         for source in [widget, *others]:
             line = by_plot.get(id(source.map_plot()))
             if line is None:
@@ -5487,15 +5852,22 @@ class MainWindow(QtWidgets.QMainWindow):
                 continue
             if profile is not None:  # (Multiple profile: None for an image the line misses)
                 windows.append(profile.window)
+                drawn = drawn or (profile if source is widget else None)
+        if drawn is not None:
+            self.profile_manager.choose(drawn)  # (not the last image's line: the arrow keys on this image move it)
         if representation.current().autotile_profiles and self._profile is not None \
                 and self._profile[2] == "multiple_profile":
             self.tile_windows(vertical=True)  # (Window ▸ Tile Vertically: the images and their profiles side by side)
         frame = widget.parentWidget()
         if isinstance(frame, QtWidgets.QMdiSubWindow) and self._profile is not None:
             self.mdi.setActiveSubWindow(frame)  # ready for the next line
+            try:
+                widget.map_plot().setFocus(QtCore.Qt.FocusReason.OtherFocusReason)  # (the arrow keys at once)
+            except RuntimeError:
+                pass
         skipped = len(others) + 1 - len(windows)
-        message = (f"Profile: {len(windows)} new window{'s' if len(windows) > 1 else ''} — click the next line, "
-                   "or Esc / a right click to end")
+        message = (f"Profile: {len(windows)} new window{'s' if len(windows) > 1 else ''} — the arrow keys move "
+                   "the line (Shift: ten pixels); click the next line, or Esc / a right click to end")
         if skipped:
             message += f" ({skipped} image{'s' if skipped > 1 else ''} the line misses left out)"
         self.statusBar().showMessage(message, 10000)
@@ -7154,8 +7526,8 @@ class MainWindow(QtWidgets.QMainWindow):
         return self.settings.value("session/folder", self.settings.value("browser/folder", str(Path.home())))
 
     def save_session_dialog(self) -> None:
-        """File ▸ Session ▸ Save...: choose a name, then save all data windows."""
-        if not self.data_windows():
+        """File ▸ Session ▸ Save...: choose a name, then save all data windows (and data books)."""
+        if not self.data_windows() and not self.data_books():
             QtWidgets.QMessageBox.information(self, "Save session", "There is no data window to save.")
             return
         start = str(Path(self._session_folder()) / f"Session{session.SESSION_EXTENSION}")
@@ -7165,7 +7537,7 @@ class MainWindow(QtWidgets.QMainWindow):
             self.save_session_to(Path(path))
 
     def save_session_to(self, path: Path) -> Path | None:
-        """Save every data window (data, header, display/processing settings, placement)."""
+        """Save every data window (data, header, display/processing settings, placement) and data book."""
         windows = self.data_windows()
         active = self.mdi.currentSubWindow()
         entries = []
@@ -7175,6 +7547,13 @@ class MainWindow(QtWidgets.QMainWindow):
             geometry = window.geometry()
             entries.append(session.SessionWindow(
                 dataset=widget.dataset, state=widget.view_state(), minimized=minimized, maximized=maximized,
+                geometry=(geometry.x(), geometry.y(), geometry.width(), geometry.height())))
+        books = []
+        for window in self.data_books():
+            geometry = window.geometry()
+            books.append(session.SessionBook(
+                book=window.widget().book, state=window.widget().view_state(), minimized=window.isMinimized(),
+                maximized=window.isMaximized(), active=window is active,
                 geometry=(geometry.x(), geometry.y(), geometry.width(), geometry.height())))
         preview = self.mdi.viewport().grab().toImage()
         preview = preview.scaledToWidth(min(640, preview.width()), QtCore.Qt.TransformationMode.SmoothTransformation)
@@ -7189,7 +7568,7 @@ class MainWindow(QtWidgets.QMainWindow):
         try:
             saved = session.save_session(path, session.Session(
                 windows=entries, active=windows.index(active) if active in windows else None,
-                preview_jpeg=bytes(buffer.data()), settings=kept))
+                preview_jpeg=bytes(buffer.data()), settings=kept, books=books))
         except Exception as exc:  # shown to the user instead of only printed to the console
             QtWidgets.QMessageBox.warning(self, "Save session", f"Could not save the session:\n"
                                                                 f"{type(exc).__name__}: {exc}")
@@ -7197,7 +7576,7 @@ class MainWindow(QtWidgets.QMainWindow):
         finally:
             QtWidgets.QApplication.restoreOverrideCursor()
         self.settings.setValue("session/folder", str(saved.parent))
-        self.statusBar().showMessage(f"Saved {len(entries)} window(s) to {saved.name} "
+        self.statusBar().showMessage(f"Saved {len(entries) + len(books)} window(s) to {saved.name} "
                                      f"(data in {session.files_folder(saved).name})", 8000)
         return saved
 
@@ -7242,10 +7621,11 @@ class MainWindow(QtWidgets.QMainWindow):
         ``close_open``: close the data windows already open first; ``None`` asks.
         """
         other = Path(path).suffix.lower() == WSXM_SESSION_EXTENSION  # a .wsxm session
-        if close_open is None and self.data_windows():
+        open_now = len(self.data_windows()) + len(self.data_books())
+        if close_open is None and open_now:
             answer = QtWidgets.QMessageBox.question(
                 self, "Load session",
-                f"Close the {len(self.data_windows())} data window(s) open now before loading the session?",
+                f"Close the {open_now} data window(s) open now before loading the session?",
                 QtWidgets.QMessageBox.StandardButton.Yes | QtWidgets.QMessageBox.StandardButton.No
                 | QtWidgets.QMessageBox.StandardButton.Cancel)
             if answer == QtWidgets.QMessageBox.StandardButton.Cancel:
@@ -7271,8 +7651,24 @@ class MainWindow(QtWidgets.QMainWindow):
                     indices.append(index)
                 except Exception as exc:  # e.g. settings of a newer version
                     errors.append(f"{entry.dataset.name}: {type(exc).__name__}: {exc}")
-            if loaded.active is not None and 0 <= loaded.active < len(opened):
-                self.mdi.setActiveSubWindow(opened[loaded.active])
+            windows_opened = list(opened)
+            active_book = None
+            for entry in getattr(loaded, "books", []):  # (the data books: a .wsxm session has none)
+                try:
+                    used = {w.widget().book.name for w in self.data_books()}
+                    if entry.book.name in used:  # (a book of that name open already: this one takes a free name)
+                        entry.book.name = self._new_book_name()
+                    window = self.open_data_book(entry.book, entry.geometry, entry.state, minimized=entry.minimized,
+                                                 maximized=entry.maximized)
+                    opened.append(window)
+                    if entry.active:
+                        active_book = window
+                except Exception as exc:  # (e.g. a book of a newer version)
+                    errors.append(f"{entry.book.name}: {type(exc).__name__}: {exc}")
+            if loaded.active is not None and 0 <= loaded.active < len(windows_opened):
+                self.mdi.setActiveSubWindow(windows_opened[loaded.active])
+            elif active_book is not None:
+                self.mdi.setActiveSubWindow(active_book)
             if isinstance(loaded.settings.get(TEXT_GENERATOR_KEY), dict):  # the Text generator's choice saved with it
                 self.set_text_choice(TextChoice.from_dict(loaded.settings[TEXT_GENERATOR_KEY]))
             grid = loaded.settings.get(grid_workspace.SESSION_KEY)  # (saved with View ▸ Grid Workspace on: back on)
@@ -7565,21 +7961,26 @@ class MainWindow(QtWidgets.QMainWindow):
             self.preview_scanner.stop()
 
     # ------------------------------------------------- unsaved processing
-    def ask_discard(self, widgets: list[DataWindow]) -> bool:
-        """Close windows whose data were processed?  (Settings ▸ Ask before discarding.)"""
-        lines = [f"• {w.dataset.name}: {w.processing_text()}" for w in widgets[:10]]
+    def ask_discard(self, widgets: list[DataWindow | DataBookWindow]) -> bool:
+        """Close windows whose data were processed, or data books holding values?  (Settings ▸ Ask before
+        discarding.)"""
+        lines = [f"• {w.book.name}: its values (File ▸ Session ▸ Save keeps them)" if isinstance(w, DataBookWindow)
+                 else f"• {w.dataset.name}: {w.processing_text()}" for w in widgets[:10]]
         if len(widgets) > 10:
             lines.append(f"• ... and {len(widgets) - 10} more")
+        books = any(isinstance(w, DataBookWindow) for w in widgets)
         answer = QtWidgets.QMessageBox.question(
             self, "Discard processing",
-            "The processing of these windows is not saved:\n\n" + "\n".join(lines)
-            + "\n\nDiscard it?  (File ▸ Save As ▸ SPM processed data keeps it)")
+            ("These windows hold work that is not saved:\n\n" if books else
+             "The processing of these windows is not saved:\n\n") + "\n".join(lines)
+            + ("\n\nDiscard it?" if books else "\n\nDiscard it?  (File ▸ Save As ▸ SPM processed data keeps it)"))
         return answer == QtWidgets.QMessageBox.StandardButton.Yes
 
-    def _modified(self, widgets) -> list[DataWindow]:
+    def _modified(self, widgets) -> list[DataWindow | DataBookWindow]:
         if not representation.current().ask_discard:
             return []
-        return [w for w in widgets if isinstance(w, DataWindow) and w.processing_steps()]
+        return [w for w in widgets if (isinstance(w, DataWindow) and w.processing_steps())
+                or (isinstance(w, DataBookWindow) and w.has_data())]
 
     def eventFilter(self, watched, event) -> bool:
         if (event.type() == QtCore.QEvent.Type.Close and not self._quitting
@@ -7662,7 +8063,8 @@ class MainWindow(QtWidgets.QMainWindow):
             return [group for group in found if group]
 
         return {"Main tool bar": listed(self._main_tool_groups), "Image tool bar": listed(self._image_tool_groups),
-                "Curve tool bar": listed(self._curve_tool_groups)}
+                "Curve tool bar": listed(self._curve_tool_groups),
+                "Data book tool bar": listed(self._book_tool_groups)}
 
     def show_formats(self) -> QtWidgets.QDialog:
         """Help ▸ Supported file formats: one row per software (user's wish: e.g. every Nanosurf format in the
@@ -7799,7 +8201,7 @@ class MainWindow(QtWidgets.QMainWindow):
         return dialog
 
     def closeEvent(self, event) -> None:
-        modified = self._modified([w.widget() for w in self.data_windows()])
+        modified = self._modified([w.widget() for w in (*self.data_windows(), *self.data_books())])
         if modified and not self.ask_discard(modified):
             event.ignore()
             return

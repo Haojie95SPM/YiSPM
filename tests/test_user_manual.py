@@ -27,11 +27,13 @@ QtCore.QSettings.setPath(QtCore.QSettings.Format.IniFormat, QtCore.QSettings.Sco
 from yispm import CITATION, DOI, INSPIRATION, REPOSITORY_URL, WSXM_CITATION, WSXM_URL  # noqa: E402
 from yispm.gui import language, portable, representation  # noqa: E402
 from yispm.gui import main_window as main_module  # noqa: E402
+from yispm.gui.data_book import PANEL_KINDS  # noqa: E402
 from yispm.gui.manual import CHAPTERS, HOME, UserManualWindow, menu_actions, translation  # noqa: E402
 from yispm.gui.manual.figures import FIGURES, figure  # noqa: E402
 from yispm.gui.manual.window import shortcut_text, tip_text  # noqa: E402
 from yispm.gui.menu_search import manual_entries  # noqa: E402
 from yispm.gui.manual.markup import CREDIT, figures_of, links_of, plain_text, walk  # noqa: E402
+from yispm.processing.book_histograms import HISTOGRAM_KINDS  # noqa: E402
 from yispm.processing.image import FLATTEN_PLUS_DOI  # noqa: E402
 
 # Names of other software and companies (as tests/test_vendor_names.py; "nanotec" as a word: journals such as "Nat.
@@ -199,7 +201,21 @@ class ManualWindowTests(ManualTestCase):
 
     def test_tool_bars_are_listed(self):
         groups = self.main.tool_bar_groups()
-        self.assertEqual(set(groups), {"Main tool bar", "Image tool bar", "Curve tool bar"})
+        self.assertEqual(set(groups), {"Main tool bar", "Image tool bar", "Curve tool bar", "Data book tool bar"})
+        main, plots = self.main, self.main.book_plot_actions
+        listed = [tool for group in groups["Data book tool bar"] for tool in group]
+        self.assertEqual(listed, [[main.act_book_undo], [main.act_book_redo], [main.act_book_import],
+                                  [main.act_book_export], list(main.book_sort_actions.values()),
+                                  [main.act_book_column_stats], [main.act_book_row_stats], [main.act_book_merge],
+                                  list(main.book_border_actions.values()), main.book_fill_actions]
+                         + [[action] for action in (main.act_book_plot, main.act_book_scatter,
+                                                    main.act_book_line_symbol, main.act_book_columns,
+                                                    main.act_book_plot_setup)]
+                         + [[plots["double_y"]], [plots[k] for k in ("waterfall", "waterfall_y", "waterfall_z")],
+                            [plots["stacked_lines"]], [plots[k] for k in PANEL_KINDS],
+                            [plots[k] for k in HISTOGRAM_KINDS]])                # (the plots last, user's wish)
+        self.assertEqual(listed[8][0].text(), "All Borders")                  # (on the button: All Borders, user's wish)
+        self.assertEqual(sorted(map(id, (a for tool in listed for a in tool))), sorted(map(id, main.book_actions)))
         self.assertIn([self.main.act_load_session], groups["Main tool bar"][0])
         image = [action for group in groups["Image tool bar"] for tool in group for action in tool]
         self.assertIn(self.main.process_actions["plane"], image)

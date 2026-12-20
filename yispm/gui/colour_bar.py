@@ -489,6 +489,9 @@ class CurveAxis(EndValuesAxis):
     # kept when the range is set by hand (a zoom, a range typed in Curve drawn settings): 0.8 mV stays 0.8 mV, not
     # 800 µV.  (unit, scale, prefix) last chosen
     _kept_prefix: tuple[str, float, str] | None = None
+    # An axis whose range follows other graphs' (the X axes of stacked panels, linked: pyqtgraph turns their automatic
+    # range off): its prefix follows the data shown
+    shared = False
 
     def __init__(self, orientation: str, **kwargs):
         super().__init__(orientation, **kwargs)
@@ -501,7 +504,7 @@ class CurveAxis(EndValuesAxis):
             view = self.linkedView()
         except AttributeError:  # (pyqtgraph's __init__: not linked yet)
             return True
-        if view is None:
+        if view is None or self.shared:
             return True
         return bool(view.state["autoRange"][0 if self.orientation in ("bottom", "top") else 1])
 

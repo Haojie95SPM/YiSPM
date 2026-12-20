@@ -1043,10 +1043,12 @@ closely (e.g. jet within 1.5 levels with 12 points).  The preview's difference i
          "Draw the edges of the 2D materials of a van der Waals stack on its optical picture, from AFM images of the "
          "stack (which show the stacking) and from the picture (which shows the whole device).",
          """
-<p><m>Advanced process ▸ Miscellaneous ▸ vdW heterostructures edges</m> (one window, kept open) outlines the materials of a
+<p><m>Advanced process ▸ Miscellaneous ▸ vdW heterostructures edges (Beta)</m> (one window, kept open) outlines the materials of a
 stack — graphene, hBN, graphite or any other — on its optical picture.  On the optical picture the stacking can hardly be
 seen; on the AFM images (topography, phase, amplitude…) it can, but over a smaller field.  The tool puts the AFM images on
 the picture at their true size and finds each material on both.</p>
+<note><b>Beta</b>: the tool is new and not yet finished nor tested on many devices — check the outlines it draws before
+using them.</note>
 <h3>1. AFM images</h3>
 <p>The channels of the calibrated image windows of the workspace are listed: tick those to use — several channels of a
 scan, several scans.  They are taken as processed in their windows (level them there first: [[process.plane]]), or as
@@ -1108,7 +1110,7 @@ materials (the phase often shows graphene on hBN better than the topography) —
 materials.  Inside an AFM frame the AFM image decides: where a material goes on outside the frame, pick it
 on the picture too, or extend its outline by hand.</tip>
 """,
-         where=("Advanced process ▸ Miscellaneous ▸ vdW heterostructures edges",),
+         where=("Advanced process ▸ Miscellaneous ▸ vdW heterostructures edges (Beta)",),
          code=("yispm/processing/heterostructure.py", "yispm/gui/heterostructure_dialog.py",
                "yispm/gui/heterostructure_window.py"),
          see=("process.plane", "display.scale-bar")),

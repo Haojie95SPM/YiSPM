@@ -713,13 +713,13 @@ def _view_text_icon(text: str, colour: QtGui.QColor) -> QtGui.QIcon:
 
 
 def view_2d_icon() -> QtGui.QIcon:
-    """Image ▸ Top view: "2d" (blue)."""
-    return _view_text_icon("2d", QtGui.QColor(20, 40, 150))
+    """Image ▸ Top view: "2D" (blue; capitals, user's wish)."""
+    return _view_text_icon("2D", QtGui.QColor(20, 40, 150))
 
 
 def view_3d_icon() -> QtGui.QIcon:
-    """Image ▸ 3D view: "3d" (red)."""
-    return _view_text_icon("3d", QtGui.QColor(210, 25, 25))
+    """Image ▸ 3D view: "3D" (red; capitals, user's wish)."""
+    return _view_text_icon("3D", QtGui.QColor(210, 25, 25))
 
 
 def settings_3d_icon() -> QtGui.QIcon:
@@ -746,7 +746,7 @@ def settings_3d_icon() -> QtGui.QIcon:
     path.closeSubpath()
     painter.drawPath(path)
     painter.translate(0, -3)
-    font = named_font("Arial")  # "3D", red as the 3D view's "3d", on a light halo over the surface
+    font = named_font("Arial")  # "3D", red as the 3D view's, on a light halo over the surface
     font.setBold(True)
     font.setPixelSize(13)
     letters = QtGui.QPainterPath()
@@ -2266,6 +2266,479 @@ def theme_icon(name: str) -> QtGui.QIcon:
     """A standard icon of the desktop theme (e.g. ``"EditCopy"``), or an empty icon."""
     theme = getattr(QtGui.QIcon.ThemeIcon, name, None)
     return QtGui.QIcon.fromTheme(theme) if theme is not None else QtGui.QIcon()
+
+
+# ------------------------------------------------------------------ data books
+def _draw_sheet(painter: QtGui.QPainter, rect: QtCore.QRectF, columns: int = 3, rows: int = 5) -> None:
+    """A small sheet of a data book in ``rect``: a tinted row of names on top, then rows of cells, grid lines."""
+    painter.setPen(QtCore.Qt.PenStyle.NoPen)
+    painter.setBrush(QtGui.QColor(255, 255, 255))
+    painter.drawRect(rect)
+    height = rect.height() / (rows + 1)
+    painter.setBrush(QtGui.QColor(255, 222, 120))  # (the rows of names, units… on top)
+    painter.drawRect(QtCore.QRectF(rect.left(), rect.top(), rect.width(), height))
+    painter.setPen(QtGui.QPen(QtGui.QColor(150, 150, 150), 0.8))
+    for k in range(1, rows + 1):
+        y = rect.top() + k * height
+        painter.drawLine(QtCore.QPointF(rect.left(), y), QtCore.QPointF(rect.right(), y))
+    for k in range(1, columns):
+        x = rect.left() + k * rect.width() / columns
+        painter.drawLine(QtCore.QPointF(x, rect.top()), QtCore.QPointF(x, rect.bottom()))
+    painter.setPen(QtGui.QPen(QtGui.QColor(70, 90, 120), 1.2))
+    painter.setBrush(QtCore.Qt.BrushStyle.NoBrush)
+    painter.drawRect(rect)
+
+
+def data_book_icon() -> QtGui.QIcon:
+    """Window ▸ Open Data Book (and a book's window): a sheet of columns, a second sheet behind it."""
+    pixmap, painter = _canvas()
+    _draw_sheet(painter, QtCore.QRectF(8, 3, 21, 22), columns=3, rows=4)
+    _draw_sheet(painter, QtCore.QRectF(3, 7, 22, 22), columns=3, rows=5)
+    painter.end()
+    return QtGui.QIcon(pixmap)
+
+
+def xy_plot_icon(kind: str = "lines") -> QtGui.QIcon:
+    """Data book tool bar ▸ XY plot and the other kinds of plot (``kind``, the modes of the Curve drawn settings):
+    between two axes, "lines" a line, "circles" points (scatter), "lines_circles" a line through points, "bars" columns —
+    a small sheet in the corner."""
+    pixmap, painter = _canvas()
+    painter.setPen(QtGui.QPen(QtGui.QColor(110, 110, 110), 1.4))
+    painter.drawLine(4, 29, 30, 29)  # x axis
+    painter.drawLine(4, 29, 4, 5)    # y axis
+    points = [(8, 24), (12.5, 19), (17, 21), (21.5, 13), (26, 9)]
+    if kind == "bars":
+        painter.setPen(QtGui.QPen(QtGui.QColor(20, 50, 130), 0.8))
+        painter.setBrush(QtGui.QColor(60, 120, 215))
+        for x, y in points:
+            painter.drawRect(QtCore.QRectF(x - 1.8, y, 3.6, 29 - y))
+    if kind in ("lines", "lines_circles"):
+        painter.setPen(QtGui.QPen(QtGui.QColor(30, 90, 200), 2.2 if kind == "lines" else 2.0,
+                                  QtCore.Qt.PenStyle.SolidLine, QtCore.Qt.PenCapStyle.RoundCap,
+                                  QtCore.Qt.PenJoinStyle.RoundJoin))
+        painter.setBrush(QtCore.Qt.BrushStyle.NoBrush)
+        painter.drawPath(_peak_path(points))
+    if kind in ("circles", "lines_circles"):
+        painter.setPen(QtGui.QPen(QtGui.QColor(20, 50, 130), 1.0))
+        painter.setBrush(QtGui.QColor(215, 40, 40))
+        for x, y in points:
+            painter.drawEllipse(QtCore.QPointF(x, y), 2.4 if kind == "circles" else 2.3, 2.4 if kind == "circles"
+                                else 2.3)
+    _draw_sheet(painter, QtCore.QRectF(19, 2, 11, 8), columns=2, rows=2)
+    painter.end()
+    return QtGui.QIcon(pixmap)
+
+
+_BLUE, _RED, _AXIS = QtGui.QColor(30, 90, 200), QtGui.QColor(215, 40, 40), QtGui.QColor(110, 110, 110)
+_PALETTE = (QtGui.QColor(40, 60, 190), QtGui.QColor(20, 160, 170), QtGui.QColor(120, 190, 40),
+            QtGui.QColor(240, 170, 20), QtGui.QColor(215, 40, 40))  # (a palette's colours, low to high)
+
+
+def _axes(painter: QtGui.QPainter, rect: QtCore.QRectF, right: bool = False) -> None:
+    """The X and Y axes along the bottom and left edges of ``rect`` (``right``: a second Y axis on its right)."""
+    painter.setPen(QtGui.QPen(_AXIS, 1.3))
+    painter.setBrush(QtCore.Qt.BrushStyle.NoBrush)
+    painter.drawLine(QtCore.QPointF(rect.left(), rect.bottom()), QtCore.QPointF(rect.right(), rect.bottom()))
+    painter.drawLine(QtCore.QPointF(rect.left(), rect.bottom()), QtCore.QPointF(rect.left(), rect.top()))
+    if right:
+        painter.drawLine(QtCore.QPointF(rect.right(), rect.bottom()), QtCore.QPointF(rect.right(), rect.top()))
+
+
+def _curve(painter: QtGui.QPainter, points, colour, width: float = 2.0, dx: float = 0.0, dy: float = 0.0) -> None:
+    pen = QtGui.QPen(colour, width, QtCore.Qt.PenStyle.SolidLine, QtCore.Qt.PenCapStyle.RoundCap,
+                     QtCore.Qt.PenJoinStyle.RoundJoin)
+    painter.setPen(pen)
+    painter.setBrush(QtCore.Qt.BrushStyle.NoBrush)
+    painter.drawPath(_peak_path([(x + dx, y + dy) for x, y in points]))
+
+
+def _bars(painter: QtGui.QPainter, left: float, bottom: float, width: float, heights, colour,
+          base: list[float] | None = None) -> None:
+    """Touching bars from ``bottom`` (or from ``base`` above it) up, ``width`` wide, from ``left``."""
+    painter.setPen(QtGui.QPen(QtGui.QColor(colour).darker(170), 0.7))
+    painter.setBrush(colour)
+    for k, height in enumerate(heights):
+        under = base[k] if base else 0.0
+        painter.drawRect(QtCore.QRectF(left + k * width, bottom - under - height, width, height))
+
+
+def _bell(left: float, right: float, bottom: float, height: float, centre: float, spread: float):
+    """The points of a bell curve."""
+    import math
+
+    steps = 24
+    return [(left + (right - left) * k / steps,
+             bottom - height * math.exp(-0.5 * ((left + (right - left) * k / steps - centre) / spread) ** 2))
+            for k in range(steps + 1)]
+
+
+def _rug(painter: QtGui.QPainter, xs, bottom: float, colour) -> None:
+    painter.setPen(QtGui.QPen(colour, 1.0))
+    for x in xs:
+        painter.drawLine(QtCore.QPointF(x, bottom), QtCore.QPointF(x, bottom - 3.2))
+
+
+def _frame(painter: QtGui.QPainter, rect: QtCore.QRectF, curve: bool = True, bars: bool = False) -> None:
+    """A small panel: its frame and a curve (or bars) in it."""
+    painter.setPen(QtGui.QPen(_AXIS, 1.0))
+    painter.setBrush(QtGui.QColor(255, 255, 255, 170))
+    painter.drawRect(rect)
+    inner = rect.adjusted(1.5, 1.5, -1.5, -1.5)
+    if bars:
+        heights = [0.3, 0.7, 1.0, 0.55, 0.25]
+        width = inner.width() / len(heights)
+        _bars(painter, inner.left(), inner.bottom(), width, [h * inner.height() for h in heights],
+              QtGui.QColor(60, 120, 215))
+    elif curve:
+        shape = [(0.0, 0.8), (0.25, 0.55), (0.45, 0.65), (0.7, 0.2), (1.0, 0.35)]
+        _curve(painter, [(inner.left() + a * inner.width(), inner.top() + b * inner.height()) for a, b in shape],
+               _BLUE, 1.4 if inner.width() < 8 else 1.7)
+
+
+def book_plot_icon(kind: str) -> QtGui.QIcon:
+    """Data book tool bar: the plots of several curves (Double-Y, waterfalls, stacked lines), of panels and the
+    histograms (``kind``: a key of :data:`.data_book.ALL_PLOTS` beyond the line, scatter… plots)."""
+    pixmap, painter = _canvas()
+    area = QtCore.QRectF(4, 4, 25, 25)
+    peak = [(7, 24), (11, 21), (14, 12), (17, 22), (21, 20), (25, 15)]
+    if kind == "double_y":
+        _axes(painter, area, right=True)
+        _curve(painter, [(6, 25), (11, 20), (16, 17), (21, 11), (27, 7)], _BLUE)
+        _curve(painter, [(6, 8), (11, 12), (16, 20), (21, 23), (27, 25)], _RED)
+        painter.setPen(QtGui.QPen(_BLUE, 1.6))
+        painter.drawLine(QtCore.QPointF(2.2, 8), QtCore.QPointF(2.2, 27))
+        painter.setPen(QtGui.QPen(_RED, 1.6))
+        painter.drawLine(QtCore.QPointF(30.8, 8), QtCore.QPointF(30.8, 27))
+    elif kind in ("waterfall", "waterfall_y", "waterfall_z"):
+        _axes(painter, area)
+        base = [(6, 27), (9, 26), (11, 19), (13, 26), (16, 25), (18, 22), (20, 27)]
+        for k in range(4):
+            dx, dy = 2.6 * k, -5.0 * k
+            if kind == "waterfall":
+                colour = QtGui.QColor(30 + 40 * k, 90 + 25 * k, 200)
+            elif kind == "waterfall_z":
+                colour = _PALETTE[k + 1 if k else 0]
+            else:  # (along its values: from the palette's low end at the bottom to its high end at the top)
+                gradient = QtGui.QLinearGradient(0, 27 + dy, 0, 18 + dy)
+                gradient.setColorAt(0.0, _PALETTE[0])
+                gradient.setColorAt(0.5, _PALETTE[2])
+                gradient.setColorAt(1.0, _PALETTE[4])
+                colour = QtGui.QBrush(gradient)
+            pen = QtGui.QPen(colour, 1.8, QtCore.Qt.PenStyle.SolidLine, QtCore.Qt.PenCapStyle.RoundCap,
+                             QtCore.Qt.PenJoinStyle.RoundJoin)
+            painter.setPen(pen)
+            painter.drawPath(_peak_path([(x + dx, y + dy) for x, y in base]))
+    elif kind == "stacked_lines":
+        _axes(painter, area)
+        base = [(6, 0), (10, -1), (13, -5), (16, 0), (20, -2), (24, -1), (28, 0)]
+        for k, colour in enumerate((_BLUE, QtGui.QColor(20, 150, 60), _RED)):
+            _curve(painter, [(x, 26 - 8 * k + y) for x, y in base], colour, 1.8)
+    elif kind in ("panels_vertical", "panels_horizontal", "panels_4", "panels_9"):
+        rows, columns = {"panels_vertical": (2, 1), "panels_horizontal": (1, 2), "panels_4": (2, 2),
+                         "panels_9": (3, 3)}[kind]
+        gap = 2.0
+        width, height = (28 - gap * (columns - 1)) / columns, (28 - gap * (rows - 1)) / rows
+        for row in range(rows):
+            for column in range(columns):
+                _frame(painter, QtCore.QRectF(2 + column * (width + gap), 2 + row * (height + gap), width, height))
+    elif kind == "panels_stack":
+        for row in range(3):
+            _frame(painter, QtCore.QRectF(5, 2 + row * 8.5, 25, 8.5))
+        painter.setPen(QtGui.QPen(_AXIS, 1.0))
+        for x in (9, 15, 21, 27):  # (one X axis below them all)
+            painter.drawLine(QtCore.QPointF(x, 27.5), QtCore.QPointF(x, 29.5))
+    elif kind in ("histogram", "histogram_labels"):
+        _axes(painter, area)
+        heights = [5, 11, 18, 13, 7, 3] if kind == "histogram" else [6, 13, 9]
+        width = 3.8 if kind == "histogram" else 7.6
+        _bars(painter, 5.5, 29, width, heights, QtGui.QColor(60, 120, 215))
+        if kind == "histogram_labels":
+            font = painter.font()
+            font.setPixelSize(9)
+            font.setBold(True)
+            painter.setFont(font)
+            painter.setPen(QtGui.QColor(30, 30, 30))
+            for k, (height, text) in enumerate(zip(heights, "385")):
+                painter.drawText(QtCore.QRectF(5.5 + k * width - 1, 29 - height - 10, width + 2, 10),
+                                 QtCore.Qt.AlignmentFlag.AlignCenter, text)
+    elif kind == "histogram_rug":
+        _axes(painter, area)
+        _bars(painter, 5.5, 25, 3.6, [4, 10, 15, 8, 3], QtGui.QColor(60, 120, 215, 150))
+        _bars(painter, 12.7, 25, 3.6, [3, 8, 14, 9, 4], QtGui.QColor(215, 60, 60, 150))
+        _rug(painter, (7, 9, 10.5, 12, 13, 15, 16.5), 29, _BLUE)
+        _rug(painter, (17.5, 19, 20, 22, 23.5, 25, 27), 29, _RED)
+    elif kind == "histogram_probabilities":
+        _axes(painter, area, right=True)
+        _bars(painter, 5.5, 29, 3.8, [5, 11, 17, 12, 6, 3], QtGui.QColor(60, 120, 215))
+        painter.setPen(QtGui.QPen(_RED, 1.8))
+        painter.drawPolyline(QtGui.QPolygonF([QtCore.QPointF(x, y) for x, y in
+                                              ((5.5, 28), (9.3, 26), (13.1, 21), (16.9, 13), (20.7, 8), (24.5, 5.5),
+                                               (28.3, 4.5))]))
+    elif kind == "histogram_panels":
+        for row in range(2):
+            _frame(painter, QtCore.QRectF(3, 2 + row * 14.5, 27, 13), bars=True)
+    elif kind == "distribution":
+        _axes(painter, area)
+        _bars(painter, 5.5, 29, 3.8, [4, 10, 17, 14, 7, 3], QtGui.QColor(60, 120, 215))
+        _curve(painter, _bell(5, 29, 29, 19, 15.5, 4.2), QtGui.QColor(25, 25, 25), 1.6)
+    elif kind == "distribution_rug":
+        _axes(painter, area)
+        _curve(painter, _bell(5, 29, 25, 17, 12.5, 3.2), _BLUE, 1.8)
+        _curve(painter, _bell(5, 29, 25, 14, 19.5, 3.4), _RED, 1.8)
+        _rug(painter, (8, 10, 11.5, 12.5, 13.5, 15), 29, _BLUE)
+        _rug(painter, (16.5, 18, 19.5, 20.5, 22, 24.5), 29, _RED)
+    elif kind == "histogram_stacked":
+        _axes(painter, area)
+        low = [3, 7, 11, 8, 4, 2]
+        _bars(painter, 5.5, 29, 3.8, low, QtGui.QColor(30, 70, 170))
+        _bars(painter, 5.5, 29, 3.8, [3, 6, 8, 7, 4, 2], QtGui.QColor(120, 170, 235), base=low)
+    elif kind == "pyramid":
+        painter.setPen(QtGui.QPen(_AXIS, 1.3))
+        painter.drawLine(QtCore.QPointF(16, 3), QtCore.QPointF(16, 29))
+        for k, (left, right) in enumerate(((3, 4), (5, 6), (8, 8), (10, 9), (12, 11), (13, 13))):
+            y = 4 + k * 4.2
+            painter.setPen(QtGui.QPen(QtGui.QColor(20, 50, 130), 0.7))
+            painter.setBrush(QtGui.QColor(60, 120, 215))
+            painter.drawRect(QtCore.QRectF(16 - left, y, left, 4.2))
+            painter.setPen(QtGui.QPen(QtGui.QColor(140, 20, 20), 0.7))
+            painter.setBrush(QtGui.QColor(225, 70, 70))
+            painter.drawRect(QtCore.QRectF(16, y, right, 4.2))
+    else:  # (a curve between axes)
+        _axes(painter, area)
+        _curve(painter, peak, _BLUE)
+    painter.end()
+    return QtGui.QIcon(pixmap)
+
+
+def merge_cells_icon() -> QtGui.QIcon:
+    """Data book tool bar ▸ Merge Cells: a table whose middle cells are one (arrows pointing to each other)."""
+    pixmap, painter = _canvas()
+    painter.setPen(QtGui.QPen(QtGui.QColor(90, 90, 90), 1.2))
+    painter.setBrush(QtGui.QColor(255, 255, 255))
+    painter.drawRect(QtCore.QRectF(3, 5, 26, 22))
+    for y in (12.3, 19.6):  # (rows above and below the merged one)
+        painter.drawLine(QtCore.QPointF(3, y), QtCore.QPointF(29, y))
+    for x in (11.7, 20.3):
+        painter.drawLine(QtCore.QPointF(x, 5), QtCore.QPointF(x, 12.3))
+        painter.drawLine(QtCore.QPointF(x, 19.6), QtCore.QPointF(x, 27))
+    painter.fillRect(QtCore.QRectF(3.7, 12.9, 24.6, 6.1), QtGui.QColor(200, 222, 250))
+    painter.setPen(QtGui.QPen(QtGui.QColor(30, 90, 200), 1.5))
+    for start, tip, head in ((7, 14, 1), (25, 18, -1)):  # (two arrows meeting in the middle)
+        painter.drawLine(QtCore.QPointF(start, 15.95), QtCore.QPointF(tip, 15.95))
+        painter.drawLine(QtCore.QPointF(tip, 15.95), QtCore.QPointF(tip - 2.2 * head, 14))
+        painter.drawLine(QtCore.QPointF(tip, 15.95), QtCore.QPointF(tip - 2.2 * head, 17.9))
+    painter.end()
+    return QtGui.QIcon(pixmap)
+
+
+def border_icon(kind: str) -> QtGui.QIcon:
+    """Data book tool bar ▸ Borders (``kind``: a key of :data:`.databook.BORDERS`): a block of 2 × 2 cells, dotted,
+    the lines the border draws dark."""
+    pixmap, painter = _canvas()
+    left, top, size = 5.0, 5.0, 22.0
+    middle = size / 2
+    dotted = QtGui.QPen(QtGui.QColor(140, 140, 140), 1.0, QtCore.Qt.PenStyle.DotLine)
+    painter.setPen(dotted)
+    for k in range(3):
+        painter.drawLine(QtCore.QPointF(left, top + k * middle), QtCore.QPointF(left + size, top + k * middle))
+        painter.drawLine(QtCore.QPointF(left + k * middle, top), QtCore.QPointF(left + k * middle, top + size))
+    lines = {"left": ["v0"], "top": ["h0"], "right": ["v2"], "bottom": ["h2"], "frame": ["h0", "h2", "v0", "v2"],
+             "inside_h": ["h1"], "inside_v": ["v1"], "inside": ["h1", "v1"], "all_h": ["h0", "h1", "h2"],
+             "all_v": ["v0", "v1", "v2"], "all": ["h0", "h1", "h2", "v0", "v1", "v2"], "none": []}[kind]
+    painter.setPen(QtGui.QPen(QtGui.QColor(20, 20, 20), 2.0, QtCore.Qt.PenStyle.SolidLine,
+                              QtCore.Qt.PenCapStyle.SquareCap))
+    for line in lines:
+        k = int(line[1]) * middle
+        if line[0] == "h":
+            painter.drawLine(QtCore.QPointF(left, top + k), QtCore.QPointF(left + size, top + k))
+        else:
+            painter.drawLine(QtCore.QPointF(left + k, top), QtCore.QPointF(left + k, top + size))
+    painter.end()
+    return QtGui.QIcon(pixmap)
+
+
+def fill_icon(colour: str | None) -> QtGui.QIcon:
+    """Data book tool bar ▸ Fill Colour: a paint bucket over a bar of ``colour`` (None: No Fill, a red slash)."""
+    pixmap, painter = _canvas()
+    painter.setPen(QtGui.QPen(QtGui.QColor(60, 60, 60), 1.3))
+    painter.setBrush(QtGui.QColor(245, 245, 245))
+    bucket = QtGui.QPolygonF([QtCore.QPointF(x, y) for x, y in ((9, 9), (19, 3), (27, 13), (17, 21))])
+    painter.drawPolygon(bucket)
+    painter.drawLine(QtCore.QPointF(13, 6.5), QtCore.QPointF(10, 2.5))  # (its handle)
+    painter.setPen(QtCore.Qt.PenStyle.NoPen)
+    painter.setBrush(QtGui.QColor(colour) if colour else QtGui.QColor(255, 255, 255))
+    painter.drawEllipse(QtCore.QPointF(7.5, 15), 2.2, 3.2)  # (paint dripping)
+    painter.setPen(QtGui.QPen(QtGui.QColor(90, 90, 90), 0.8))
+    painter.drawRect(QtCore.QRectF(3, 23.5, 26, 6))
+    if colour:
+        painter.fillRect(QtCore.QRectF(3.5, 24, 25, 5), QtGui.QColor(colour))
+    else:
+        painter.setPen(QtGui.QPen(QtGui.QColor(210, 30, 30), 2.0))
+        painter.drawLine(QtCore.QPointF(5, 29), QtCore.QPointF(27, 3))
+    painter.end()
+    return QtGui.QIcon(pixmap)
+
+
+def sort_icon(kind: str) -> QtGui.QIcon:
+    """Data book tool bar ▸ Sort (``kind``: a key of :data:`.databook.SORTS`): "A Z" and an arrow down (ascending) or
+    up (descending) beside a column — the whole sheet, one column, the rows selected or a list of keys."""
+    pixmap, painter = _canvas()
+    descending = kind.endswith("_down")
+    font = painter.font()
+    font.setPixelSize(10)
+    font.setBold(True)
+    painter.setFont(font)
+    painter.setPen(QtGui.QColor(30, 90, 200))
+    first, last = ("Z", "A") if descending else ("A", "Z")
+    painter.drawText(QtCore.QRectF(1, 1, 12, 13), QtCore.Qt.AlignmentFlag.AlignCenter, first)
+    painter.drawText(QtCore.QRectF(1, 15, 12, 13), QtCore.Qt.AlignmentFlag.AlignCenter, last)
+    painter.setPen(QtGui.QPen(QtGui.QColor(40, 40, 40), 1.6))
+    painter.drawLine(QtCore.QPointF(16, 4), QtCore.QPointF(16, 27))
+    tip, back = (27.5, 23.5) if not descending else (4, 8)
+    painter.drawLine(QtCore.QPointF(16, tip), QtCore.QPointF(13, back))
+    painter.drawLine(QtCore.QPointF(16, tip), QtCore.QPointF(19, back))
+    painter.setPen(QtGui.QPen(QtGui.QColor(110, 110, 110), 1.0))
+    painter.setBrush(QtGui.QColor(255, 255, 255))
+    if kind == "custom":  # (a list of keys)
+        for k in range(3):
+            painter.drawRect(QtCore.QRectF(21, 5 + k * 8, 9, 6))
+    else:
+        columns = 2 if kind.startswith("sheet") else 1
+        for k in range(columns):
+            painter.drawRect(QtCore.QRectF(21 + k * 5, 4, 5, 25))
+        if kind.startswith("range"):
+            painter.fillRect(QtCore.QRectF(21.5, 11, 4, 11), QtGui.QColor(60, 120, 215, 150))
+        elif kind.startswith("sheet"):
+            painter.fillRect(QtCore.QRectF(21.5, 4.5, 4, 24), QtGui.QColor(60, 120, 215, 150))
+    painter.end()
+    return QtGui.QIcon(pixmap)
+
+
+def _draw_sigma(painter: QtGui.QPainter, rect: QtCore.QRectF) -> None:
+    """A red Σ in ``rect`` (statistics)."""
+    painter.setPen(QtGui.QPen(QtGui.QColor(200, 30, 30), 2.2, QtCore.Qt.PenStyle.SolidLine,
+                              QtCore.Qt.PenCapStyle.RoundCap, QtCore.Qt.PenJoinStyle.RoundJoin))
+    painter.setBrush(QtCore.Qt.BrushStyle.NoBrush)
+    left, right, top, bottom = rect.left(), rect.right(), rect.top(), rect.bottom()
+    painter.drawPolyline(QtGui.QPolygonF([QtCore.QPointF(right, top + 1.5), QtCore.QPointF(right, top),
+                                          QtCore.QPointF(left, top), QtCore.QPointF((left + right) / 2 + 1, rect.center().y()),
+                                          QtCore.QPointF(left, bottom), QtCore.QPointF(right, bottom),
+                                          QtCore.QPointF(right, bottom - 1.5)]))
+
+
+def statistics_columns_icon() -> QtGui.QIcon:
+    """Data book tool bar ▸ Statistics on Columns: a sheet, one of its columns marked, and Σ."""
+    pixmap, painter = _canvas()
+    _draw_sheet(painter, QtCore.QRectF(2, 3, 18, 26), columns=3, rows=6)
+    painter.setPen(QtCore.Qt.PenStyle.NoPen)
+    painter.setBrush(QtGui.QColor(60, 120, 215, 120))
+    painter.drawRect(QtCore.QRectF(8, 3 + 26 / 7, 6, 26 - 26 / 7))  # (the column taken)
+    _draw_sigma(painter, QtCore.QRectF(21, 9, 9, 13))
+    painter.end()
+    return QtGui.QIcon(pixmap)
+
+
+def statistics_rows_icon() -> QtGui.QIcon:
+    """Data book tool bar ▸ Statistics on Rows: a sheet, one of its rows marked, and Σ."""
+    pixmap, painter = _canvas()
+    _draw_sheet(painter, QtCore.QRectF(2, 3, 18, 26), columns=3, rows=6)
+    painter.setPen(QtCore.Qt.PenStyle.NoPen)
+    painter.setBrush(QtGui.QColor(60, 120, 215, 120))
+    height = 26 / 7
+    painter.drawRect(QtCore.QRectF(2, 3 + 3 * height, 18, height))  # (the row taken)
+    _draw_sigma(painter, QtCore.QRectF(21, 9, 9, 13))
+    painter.end()
+    return QtGui.QIcon(pixmap)
+
+
+def _draw_green_arrow(painter: QtGui.QPainter, start: QtCore.QPointF, end: QtCore.QPointF) -> None:
+    painter.setPen(QtGui.QPen(QtGui.QColor(20, 140, 50), 2.6, QtCore.Qt.PenStyle.SolidLine,
+                              QtCore.Qt.PenCapStyle.RoundCap, QtCore.Qt.PenJoinStyle.RoundJoin))
+    painter.drawLine(start, end)
+    direction = end - start
+    length = math.hypot(direction.x(), direction.y()) or 1.0
+    ux, uy = direction.x() / length, direction.y() / length
+    for side in (1, -1):
+        painter.drawLine(end, QtCore.QPointF(end.x() - 5 * ux + side * 4 * uy, end.y() - 5 * uy - side * 4 * ux))
+
+
+def import_text_icon() -> QtGui.QIcon:
+    """Data book tool bar ▸ Import Text Files: a page of text and an arrow into a sheet."""
+    pixmap, painter = _canvas()
+    _draw_sheet(painter, QtCore.QRectF(13, 9, 17, 20), columns=2, rows=4)
+    painter.setPen(QtGui.QPen(QtGui.QColor(90, 90, 90), 1.0))
+    painter.setBrush(QtGui.QColor(250, 250, 250))
+    painter.drawRect(QtCore.QRectF(2, 2, 11, 14))
+    for k in range(3):
+        painter.drawLine(QtCore.QPointF(4, 6 + 3 * k), QtCore.QPointF(11, 6 + 3 * k))
+    _draw_green_arrow(painter, QtCore.QPointF(6, 20), QtCore.QPointF(14, 26))
+    painter.end()
+    return QtGui.QIcon(pixmap)
+
+
+def export_text_icon() -> QtGui.QIcon:
+    """Data book tool bar ▸ Export Sheet as Text: a sheet and an arrow out of it to a page of text."""
+    pixmap, painter = _canvas()
+    _draw_sheet(painter, QtCore.QRectF(2, 9, 17, 20), columns=2, rows=4)
+    painter.setPen(QtGui.QPen(QtGui.QColor(90, 90, 90), 1.0))
+    painter.setBrush(QtGui.QColor(250, 250, 250))
+    painter.drawRect(QtCore.QRectF(19, 2, 11, 14))
+    for k in range(3):
+        painter.drawLine(QtCore.QPointF(21, 6 + 3 * k), QtCore.QPointF(28, 6 + 3 * k))
+    _draw_green_arrow(painter, QtCore.QPointF(14, 18), QtCore.QPointF(23, 22))
+    painter.end()
+    return QtGui.QIcon(pixmap)
+
+
+def undo_icon(redo: bool = False) -> QtGui.QIcon:
+    """Undo (a curved arrow turning back, to the left) — ``redo``: the same, to the right."""
+    pixmap, painter = _canvas()
+    if redo:
+        painter.translate(ICON_SIZE, 0)
+        painter.scale(-1, 1)
+    painter.setPen(QtGui.QPen(QtGui.QColor(30, 90, 200), 3.0, QtCore.Qt.PenStyle.SolidLine,
+                              QtCore.Qt.PenCapStyle.RoundCap, QtCore.Qt.PenJoinStyle.RoundJoin))
+    painter.setBrush(QtCore.Qt.BrushStyle.NoBrush)
+    path = QtGui.QPainterPath(QtCore.QPointF(26, 26))
+    path.cubicTo(QtCore.QPointF(29, 14), QtCore.QPointF(20, 8), QtCore.QPointF(8, 11))
+    painter.drawPath(path)
+    painter.setBrush(QtGui.QColor(30, 90, 200))
+    painter.setPen(QtCore.Qt.PenStyle.NoPen)
+    painter.drawPolygon(QtGui.QPolygonF([QtCore.QPointF(3, 11.5), QtCore.QPointF(11, 5), QtCore.QPointF(11, 18)]))
+    painter.end()
+    return QtGui.QIcon(pixmap)
+
+
+def curves_to_book_icon() -> QtGui.QIcon:
+    """Curve tool bar ▸ Send to Data Book: a curve and an arrow into a sheet."""
+    pixmap, painter = _canvas()
+    painter.setPen(QtGui.QPen(QtGui.QColor(110, 110, 110), 1.2))
+    painter.drawLine(2, 16, 15, 16)
+    painter.drawLine(2, 16, 2, 3)
+    painter.setPen(QtGui.QPen(QtGui.QColor(30, 90, 200), 1.8))
+    painter.drawPath(_peak_path([(3, 14), (6, 11), (9, 12), (12, 6), (15, 4)]))
+    _draw_sheet(painter, QtCore.QRectF(14, 13, 16, 17), columns=2, rows=4)
+    _draw_green_arrow(painter, QtCore.QPointF(7, 21), QtCore.QPointF(14, 25))
+    painter.end()
+    return QtGui.QIcon(pixmap)
+
+
+def plot_columns_icon() -> QtGui.QIcon:
+    """Data book tool bar ▸ Choose Columns to Plot: a sheet with two of its columns ticked, an arrow to a graph."""
+    pixmap, painter = _canvas()
+    _draw_sheet(painter, QtCore.QRectF(2, 4, 16, 24), columns=2, rows=5)
+    painter.setPen(QtGui.QPen(QtGui.QColor(20, 150, 40), 2.2, QtCore.Qt.PenStyle.SolidLine,
+                              QtCore.Qt.PenCapStyle.RoundCap, QtCore.Qt.PenJoinStyle.RoundJoin))
+    for left in (3.5, 11.5):  # (both columns chosen: a tick on each)
+        painter.drawPolyline(QtGui.QPolygonF([QtCore.QPointF(left, 2.5), QtCore.QPointF(left + 1.8, 4.5),
+                                              QtCore.QPointF(left + 4.5, 0.8)]))
+    painter.setPen(QtGui.QPen(QtGui.QColor(110, 110, 110), 1.2))
+    painter.drawLine(21, 28, 31, 28)
+    painter.drawLine(21, 28, 21, 15)
+    painter.setPen(QtGui.QPen(QtGui.QColor(30, 90, 200), 1.8))
+    painter.drawPath(_peak_path([(22, 25), (25, 21), (28, 23), (31, 16)]))
+    painter.end()
+    return QtGui.QIcon(pixmap)
 
 
 # ------------------------------------------------------------------ every size

@@ -658,6 +658,9 @@ the line begun; <k>Esc</k> again, a right click or Profile again ends.</p>
 <ul>
 <li>Drag one of their points (the yellow square is the start; <k>Shift</k>: horizontal or vertical) or the whole line:
 the profile follows at once.  Profiles also follow the image's processing (e.g. a plane applied afterwards).</li>
+<li><b>Arrow keys</b>, to place a line precisely: the line drawn last — or clicked, dragged — moves by a pixel of the
+image (<k>Shift</k>: ten), up to the edges; when one of its points was clicked, that point alone (its square drawn
+larger).  A click elsewhere on the map gives the arrow keys back to the map (e.g. the point of a grid's spectrum).</li>
 <li>The active profile (used last) is drawn green, the others in the default colour.</li>
 <li><b>Right-click a line</b> for its menu: <i>Add point</i> (one more segment) / <i>Remove point</i>; <i>Change active /
 default profile color</i>; <i>Copy profile</i> / <i>Paste profile</i> (the same line on another image — also <m>Edit ▸

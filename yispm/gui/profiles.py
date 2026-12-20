@@ -4,7 +4,10 @@
 its image and can be edited — drag one of its points (Shift: horizontal or vertical from the next point) or the
 whole line — and its profile window follows at once; a click on a line brings its window to the front and makes it
 the profile chosen (drawn in the active profile colour, as the one drawn last): the Delete key removes it with its
-window (the main window's key, :meth:`.MainWindow.delete_on_map`).  A right click on a line opens a menu: Add point /
+window (the main window's key, :meth:`.MainWindow.delete_on_map`), and the arrow keys move it by a pixel of the image
+(Shift: ten) to place it precisely (user's wish) — the whole line, or the point of it clicked (its square drawn
+larger), until the map is clicked elsewhere (the map's own arrow keys again: a grid's point, a line's cursors...;
+:meth:`ProfileManager.arrow_key`).  A right click on a line opens a menu: Add point /
 Remove point, the active and default profile colours, Copy / Paste profile, Remove profile, Measure distance, Rotate
 profile, Flip horizontally /
 vertically, the influence radius (Maximum / Minimum / Average, its radius), Show selected points and Copy XYZ
@@ -52,6 +55,13 @@ CUT_SIZE = 17         # screen pixels: on the image (as Localize acquisition's c
 CUT_GRAPH_SIZE = 14   # ... on the curve of the profile's window
 CUT_EDGE = QtGui.QColor(0, 0, 0)
 LOOK_FOR_TEXT = {"maximum": "Maximum", "minimum": "Minimum", "average": "Average"}
+HANDLE_SIZE = 7       # screen pixels: the squares at the points of a line
+CHOSEN_HANDLE_SIZE = 11  # ... the square of the point the arrow keys move
+#: The arrow keys moving the profile chosen: (dx, dy) in pixels of the image, dx = 1 to the right, dy = 1 upwards as
+#: shown (with Shift: ARROW_BIG_STEP pixels)
+ARROW_KEYS = {QtCore.Qt.Key.Key_Left: (-1, 0), QtCore.Qt.Key.Key_Right: (1, 0),
+              QtCore.Qt.Key.Key_Down: (0, -1), QtCore.Qt.Key.Key_Up: (0, 1)}
+ARROW_BIG_STEP = 10
 
 
 def _colour(value) -> QtGui.QColor:
@@ -112,7 +122,8 @@ def band_outline(plot, points: list[QtCore.QPointF], radius: float) -> tuple[lis
 
 class ProfileLine:
     """The line of a profile on its image: a light line on a dark one (seen on any colours; both dashed for a line
-    spectroscopy), a small square at each of its points (the first one yellow), its number at the start;
+    spectroscopy), a small square at each of its points (the first one yellow; the one the arrow keys move larger),
+    its number at the start;
     with an influence radius the band it covers (dashed); with Show selected points the points the profile took;
     with Show the measured points those of a line spectroscopy; its spectrum cuts, each an "x" in its colour; while
     its window measures two points, a white cross on a dark one at each, numbered as the lines of the graph."""
@@ -125,7 +136,7 @@ class ProfileLine:
         self.selected = pg.ScatterPlotItem(size=5, symbol="o", pen=pg.mkPen(0, 0, 0))
         self.measured = pg.ScatterPlotItem(size=5, symbol="o", pen=pg.mkPen(0, 0, 0, width=0.8),
                                            brush=pg.mkBrush(MEASURED_COLOUR))
-        self.handles = pg.ScatterPlotItem(size=7, symbol="s", pen=pg.mkPen(0, 0, 0))
+        self.handles = pg.ScatterPlotItem(size=HANDLE_SIZE, symbol="s", pen=pg.mkPen(0, 0, 0))
         self.cuts = pg.ScatterPlotItem(size=CUT_SIZE, symbol=CUT_SYMBOL, pen=pg.mkPen(CUT_EDGE, width=1.2))
         self.cuts.setVisible(False)
         self.label = pg.TextItem(str(number), color=(255, 255, 255), fill=pg.mkBrush(0, 0, 0, 160), anchor=(1.1, 1.1))
@@ -143,7 +154,8 @@ class ProfileLine:
     def update(self, points: list[QtCore.QPointF], colour, width: float, band=None,
                selected: list[QtCore.QPointF] = (), dashed: bool = False,
                measured: list[QtCore.QPointF] = (), marks: list[QtCore.QPointF] = (),
-               cuts: list[tuple[QtCore.QPointF, QtGui.QColor]] = ()) -> None:
+               cuts: list[tuple[QtCore.QPointF, QtGui.QColor]] = (), chosen: int | None = None) -> None:
+        """``chosen``: the point the arrow keys move (its square larger)."""
         colour = _colour(colour)
         x, y = [p.x() for p in points], [p.y() for p in points]
         pen = dash_pen if dashed else _pen
@@ -151,7 +163,8 @@ class ProfileLine:
         self.light.setData(x, y, pen=pen(colour, width))
         self.measured.setVisible(bool(measured))
         self.measured.setData([p.x() for p in measured], [p.y() for p in measured])
-        self.handles.setData(x, y, brush=[pg.mkBrush(START_COLOUR)] + [pg.mkBrush(255, 255, 255)] * (len(points) - 1))
+        self.handles.setData(x, y, brush=[pg.mkBrush(START_COLOUR)] + [pg.mkBrush(255, 255, 255)] * (len(points) - 1),
+                             size=[CHOSEN_HANDLE_SIZE if k == chosen else HANDLE_SIZE for k in range(len(points))])
         self.cuts.setVisible(bool(cuts))
         if cuts:
             self.cuts.setData([p.x() for p, _c in cuts], [p.y() for p, _c in cuts],
@@ -222,20 +235,28 @@ class Hit:
 
 class ProfileEditor(QtCore.QObject):
     """The mouse over the profile lines of one image: drag a point (Shift: horizontal or vertical from the next
-    point) or the whole line with the left button; a right click on a line opens its menu.  Elsewhere the mouse
+    point) or the whole line with the left button; a right click on a line opens its menu.  A press on a line or a
+    point chooses it for the arrow keys, a press elsewhere on the map gives them back to the map.  Elsewhere the mouse
     is left to the image (and to the other tools, :meth:`ProfileManager.busy`)."""
 
     def __init__(self, manager: "ProfileManager", plot):
         super().__init__(manager)
         self.manager = manager
         self.plot = plot
-        self.viewport = plot.viewport()  # (kept: compared without asking the plot, which may be deleted first)
+        # (both kept: compared without asking the plot, which may be deleted first)
+        self.viewport = plot.viewport()
+        self.widget = plot  # (the keys: the map has the focus, not its viewport)
         self.viewport.installEventFilter(self)
+        self.widget.installEventFilter(self)
         self._drag: tuple | None = None   # (profile, point index or None for the whole line, start, points then)
         self._menu: Hit | None = None     # between a right press on a line and its release
         self._cursor: QtCore.Qt.CursorShape | None = None  # the cursor before it showed a line under the mouse
 
     def eventFilter(self, watched, event) -> bool:
+        if watched is self.widget:
+            if event.type() in (QtCore.QEvent.Type.ShortcutOverride, QtCore.QEvent.Type.KeyPress):
+                return self.manager.arrow_key(self.plot, event)
+            return False
         if watched is not self.viewport:
             return False
         kind = event.type()
@@ -250,7 +271,14 @@ class ProfileEditor(QtCore.QObject):
                 return False
             hit = self.manager.hit(self.plot, event.position())
             if hit is None:
+                self.manager.choose(None)  # (the map's own arrow keys again: a grid's point...)
                 return False
+            self.manager.choose(hit.profile, hit.index if hit.kind == "point" else None)
+            try:  # (a text chosen on the map no longer: Delete and the arrow keys are the line's)
+                if self.plot.scene() is not None:
+                    self.plot.scene().setFocusItem(None)
+            except RuntimeError:
+                pass
             if event.button() == QtCore.Qt.MouseButton.LeftButton:
                 self._drag = (hit.profile, hit.index if hit.kind == "point" else None,
                               self.manager.view_point(self.plot, event.position()), list(hit.profile.points))
@@ -297,10 +325,11 @@ class ProfileEditor(QtCore.QObject):
         self.manager.set_points(profile, points)
 
     def stop(self) -> None:
-        try:
-            self.viewport.removeEventFilter(self)
-        except RuntimeError:
-            pass
+        for watched in (self.viewport, self.widget):
+            try:
+                watched.removeEventFilter(self)
+            except RuntimeError:
+                pass
 
 
 class ProfileManager(QtCore.QObject):
@@ -321,6 +350,10 @@ class ProfileManager(QtCore.QObject):
         self.store = store
         self.profiles: list[Profile] = []
         self.active: Profile | None = None
+        # The arrow keys move the active profile on its map (drawn, clicked or dragged last; not once its map was
+        # clicked elsewhere): its point chosen_point, or the whole line (None)
+        self.keys = False
+        self.chosen_point: int | None = None
         self.copied: dict | None = None
         self._editors: dict[int, ProfileEditor] = {}  # id(image window) -> its editor
         self._menu_position = QtCore.QPoint()
@@ -351,7 +384,7 @@ class ProfileManager(QtCore.QObject):
         window.destroyed.connect(lambda *_args, p=profile: self._window_closed(p))
         window.widget().measurement_moved.connect(lambda *_args, p=profile: self._measurement_moved(p))
         self._take(profile, dataset)
-        self.set_active(profile)
+        self.choose(profile)  # (the arrow keys move the line drawn)
         return profile
 
     def profiles_on(self, image) -> list[Profile]:
@@ -453,6 +486,8 @@ class ProfileManager(QtCore.QObject):
         Multiple profile does: lines and windows follow at once.  False (nothing changed) if the line would miss
         the image."""
         points = [QtCore.QPointF(p) for p in points]
+        if profile is self.active and len(points) != len(profile.points):  # (a point added or removed)
+            self.chosen_point = None
         targets = {profile: points}
         if together:
             rect, unit = profile.image.frame()
@@ -499,10 +534,11 @@ class ProfileManager(QtCore.QObject):
         try:
             band = band_outline(profile.plot, profile.points, profile.options.radius) if profile.options.influence \
                 else None
+            chosen = self.chosen_point if self.keys and profile is self.active else None
             profile.line.update(profile.points, self.line_colour(profile), representation.current().profile_line_width,
                                 band, profile.selected if profile.show_selected else [], profile.dashed,
                                 self.measured_places(profile) if profile.show_measured else [],
-                                self.measure_marks(profile), self.cut_places(profile))
+                                self.measure_marks(profile), self.cut_places(profile), chosen)
         except RuntimeError:  # the image was closed
             pass
 
@@ -635,9 +671,86 @@ class ProfileManager(QtCore.QObject):
     def set_active(self, profile: Profile | None) -> None:
         """The active profile (drawn in the active profile colour): the one used or whose window is active."""
         before, self.active = self.active, profile
+        if profile is not before:  # (the point chosen was the other line's: the arrow keys move this whole line)
+            self.chosen_point = None
         for p in {before, profile} - {None}:
             if p in self.profiles:
                 self.draw(p)
+
+    # ---------------------------------------------------------------- arrow keys
+    def choose(self, profile: Profile | None, point: int | None = None) -> None:
+        """The arrow keys for ``profile`` (made the active one): its point ``point`` (its square larger), or the whole
+        line (None) — the line drawn, clicked or dragged last.  ``profile`` None (its map clicked elsewhere): for none,
+        the map's own arrow keys again (a grid's point, a line's cursors...)."""
+        if profile is None:
+            if self.keys:
+                self.keys = False
+                if self.active in self.profiles:
+                    self.draw(self.active)
+            return
+        self.keys = True
+        self.set_active(profile)  # (drawn)
+        point = point if point is not None and 0 <= point < len(profile.points) else None
+        if point != self.chosen_point:
+            self.chosen_point = point
+            self.draw(profile)
+
+    def arrow_key(self, plot, event) -> bool:
+        """An arrow key on the map ``plot`` (it has the focus): the profile chosen on it (:meth:`choose`) moved by a
+        pixel of the image — ten with Shift (:meth:`nudge`).  True if the key is the profile's: a ShortcutOverride
+        accepted, so that the map's own arrow keys (a grid's point...) wait; False if it is not (no profile chosen on
+        this map, another mouse tool on it, a line begun, a text chosen on it)."""
+        move = ARROW_KEYS.get(event.key())
+        modifiers = event.modifiers() & ~QtCore.Qt.KeyboardModifier.KeypadModifier  # (macOS: the arrows' own)
+        shift = modifiers == QtCore.Qt.KeyboardModifier.ShiftModifier
+        if move is None or not (shift or modifiers == QtCore.Qt.KeyboardModifier.NoModifier):
+            return False  # (Alt + arrow keys: a lattice's)
+        profile = self.active
+        if not self.keys or profile not in self.profiles or self.busy(plot):
+            return False
+        try:
+            focus = plot.scene().focusItem() if plot.scene() is not None else None
+            if profile.plot is not plot or not (focus is None or isinstance(focus, pg.ViewBox)):
+                return False  # (a text chosen on the map keeps the keys; the view, clicked, has none of its own)
+        except RuntimeError:  # (its image was closed)
+            return False
+        event.accept()
+        if event.type() == QtCore.QEvent.Type.KeyPress:
+            step = ARROW_BIG_STEP if shift else 1
+            self.nudge(profile, move[0] * step, move[1] * step, self.chosen_point)
+        return True
+
+    def nudge(self, profile: Profile, dx: int, dy: int, point: int | None = None) -> bool:
+        """``profile`` moved by (``dx``, ``dy``) pixels of its image (``dx`` to the right, ``dy`` upwards, as shown) —
+        its point ``point``, or the whole line (None); not past the edges of the image (a line already over one goes
+        no further, the last step to the edge shorter).  False if it did not move."""
+        plot = profile.plot
+        if plot.data is None:
+            return False
+        x0, y0, w, h = plot.extent
+        rows, cols = plot.data.shape
+        left, right = sorted((x0, x0 + w))
+        bottom, top = sorted((y0, y0 + h))
+        size_x, size_y = abs(w) / cols, abs(h) / rows
+
+        def kept(step: float, low: float, high: float, lowest: float, highest: float, size: float) -> float:
+            """``step`` not taking points between ``low`` and ``high`` past ``lowest`` / ``highest``."""
+            room = highest - high if step > 0 else lowest - low
+            step = min(step, max(0.0, room)) if step > 0 else max(step, min(0.0, room))
+            return step if abs(step) > 1e-6 * size else 0.0  # (at the edge: rounding left aside)
+
+        points = list(profile.points)
+        moving = points if point is None else [points[point]]
+        xs, ys = [p.x() for p in moving], [p.y() for p in moving]
+        step = QtCore.QPointF(kept(dx * size_x, min(xs), max(xs), left, right, size_x),
+                              kept(dy * size_y, min(ys), max(ys), bottom, top, size_y))
+        if step.isNull():
+            return False
+        if point is None:
+            points = [p + step for p in points]
+        else:
+            points[point] = points[point] + step
+        return self.set_points(profile, points)
 
     def window_activated(self, window) -> None:
         profile = next((p for p in self.profiles if p.window is window), None)

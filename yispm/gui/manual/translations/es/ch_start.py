@@ -255,7 +255,7 @@ cerrar el programa.  El aspecto predeterminado de los mapas y gráficos nuevos s
 [[display.curve-style]].</p>
 """),
     'start.mouse-keys': (
-        '2714a17eac',
+        'bea5cf1e98',
         'Ratón y teclado',
         'Lo que hace el ratón sobre mapas y gráficos, y las teclas que conviene conocer.',
         """
@@ -294,7 +294,8 @@ añadir un corte (cortes múltiples); mientras se dibujan áreas o puntos: termi
 o la marca elegidos en un mapa</td></tr>
 <tr><td><k>Esc</k></td><td>cancelar la herramienta de ratón en curso</td><td><k>Backspace</k></td><td>eliminar la última área o el último punto
 dibujados</td></tr>
-<tr><td><k>Arrow keys</k></td><td colspan="3">mover el cursor o el corte elegido de un mapa de línea o de puerta; recorrer las paletas en
+<tr><td><k>Arrow keys</k></td><td colspan="3">mover la línea de perfil dibujada o pulsada en último lugar (o su punto pulsado) un
+píxel de la imagen; mover el cursor o el corte elegido de un mapa de línea o de puerta; recorrer las paletas en
 Configuración de la paleta</td></tr>
 </table>
 <p>La lista completa está en [[reference.shortcuts]].</p>

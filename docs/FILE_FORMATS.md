@@ -737,7 +737,7 @@ included.  No example files were available: each reader was tested on synthetic 
 | `.txt` + picture | Hitachi S-3700 / S-4800 SEM | image | grey level of the picture (Pillow) |
 | `.pxp` | WaveMetrics IGOR packed experiment | images or curves | its version-5 waves, read by the `.ibw` reader |
 | `.nao` | Nano-Solution / NanoObserver | images, spectra | archive versions 1.23 and 1.33 |
-| `.xml` | Nanoscan XML | images, or curves for line scans | |
+| `.xml` | Nanoscan XML | images; curves for a sweep of one line, a curve per line for several lines with two axes or more | images from the bottom line, a stopped scan's missing pixels without data; sweeps from the first axis's start in steps of (stop − start) / points, the lines from the second axis's start to its stop; `instrumental_parameters` groups listed as "Group: name", `<name>_unit` after its value |
 | `.nstdat` | NanoScanTech | images (3d), curves (2d), spectral maps as grids (4d) | |
 | `.001`… | Veeco Nanoscope II | image | `Data_File_Type 7` |
 | `.spm` | NanoSystem profilometry | image | flagged pixels without data |

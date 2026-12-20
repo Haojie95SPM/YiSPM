@@ -13,10 +13,14 @@ A session file and a folder of the same name beside it::
         01 scan.sxm.json        the same header and settings, readable as text
         02 MOVIE_1.mpp          a movie window: the same, as a movie file (``.mpp``)
         ...
+        01 Data book 1.yibook   a data book (Window ▸ Open Data Book): its sheets, columns and values
+                                (JSON text, :mod:`.databook`)
 
 ``.yidata`` and ``.mpp`` files are NumPy ``.npz`` archives written by
 :mod:`.serialize` (arrays + JSON, never pickle).  Nothing here uses Qt: the
-GUI passes window placements as plain numbers.
+GUI passes window placements as plain numbers.  (The books are listed under
+"books" in the index: a session of an older version, without them, still opens,
+and an older version opens a session's windows without its books.)
 """
 
 from __future__ import annotations
@@ -38,6 +42,7 @@ import numpy as np
 
 from . import serialize
 from .data import GridData, ImageData, MovieData, SPMData, SpectrumData
+from .databook import BOOK_EXTENSION, DataBook
 
 SESSION_EXTENSION = ".yisession"
 DATA_EXTENSION = ".yidata"
@@ -58,6 +63,18 @@ class SessionWindow:
 
 
 @dataclass
+class SessionBook:
+    """One data book of a session (Window ▸ Open Data Book)."""
+
+    book: DataBook
+    state: dict = field(default_factory=dict)      # its window's: the sheet shown
+    geometry: tuple[int, int, int, int] | None = None
+    minimized: bool = False
+    maximized: bool = False
+    active: bool = False                           # the active window of the workspace
+
+
+@dataclass
 class Session:
     windows: list[SessionWindow]
     active: int | None = None          # index of the active window
@@ -65,6 +82,7 @@ class Session:
     preview_jpeg: bytes | None = None  # picture of the workspace
     # choices of the program kept with the session (JSON values), e.g. the Text generator's ("text_generator")
     settings: dict = field(default_factory=dict)
+    books: list[SessionBook] = field(default_factory=list)  # the data books
 
 
 def write_data_file(path: str | Path, dataset: SPMData, state: dict | None = None, **extra: Any) -> None:
@@ -200,6 +218,14 @@ def save_session(path: str | Path, session: Session) -> Path:
                         "source_format": window.dataset.source_format,
                         "geometry": list(window.geometry) if window.geometry else None,
                         "minimized": window.minimized, "maximized": window.maximized})
+    books = []
+    for k, entry in enumerate(session.books, start=1):
+        book_file = f"{k:02d} {_safe_name(entry.book.name)}{BOOK_EXTENSION}"
+        write_atomically(folder / book_file, entry.book.to_text().encode("utf-8"))
+        written.add(book_file)
+        books.append({"title": entry.book.name, "file": book_file, "state": _readable(entry.state),
+                      "geometry": list(entry.geometry) if entry.geometry else None,
+                      "minimized": entry.minimized, "maximized": entry.maximized, "active": entry.active})
     for name in old_files:  # files of the previous save that are not used any more
         if name not in written:
             (folder / name).unlink(missing_ok=True)
@@ -213,6 +239,7 @@ def save_session(path: str | Path, session: Session) -> Path:
         "files_folder": folder.name,
         "active_window": session.active,
         "windows": entries,
+        "books": books,
         "settings": session.settings or {},
         "preview": ({"format": "jpg", "data": base64.b64encode(session.preview_jpeg).decode("ascii")}
                     if session.preview_jpeg else None),
@@ -240,7 +267,8 @@ def _files_of(path: Path) -> list[str]:
     except ValueError:
         return []
     names = []
-    for entry in document["windows"]:
+    books = document.get("books")
+    for entry in [*document["windows"], *(books if isinstance(books, list) else [])]:
         if isinstance(entry, dict):
             names += [entry.get("file"), entry.get("metadata_file")]
     return [n for n in names if isinstance(n, str) and n and Path(n).name == n]  # plain file names only
@@ -271,13 +299,32 @@ def load_session(path: str | Path) -> tuple[Session, list[str]]:
                                      geometry=_geometry(entry.get("geometry")),
                                      minimized=bool(entry.get("minimized")),
                                      maximized=bool(entry.get("maximized"))))
+    books = []
+    entries = document.get("books")
+    for number, entry in enumerate(entries if isinstance(entries, list) else [], start=1):
+        if not isinstance(entry, dict):
+            errors.append(f"data book {number}: not readable in the session file")
+            continue
+        name = entry.get("file", "")
+        try:
+            if not isinstance(name, str) or not name or Path(name).name != name:
+                raise ValueError("invalid file name")
+            book = DataBook.read(folder / name)
+        except Exception as exc:  # a damaged or missing file must not stop the others
+            errors.append(f"{entry.get('title', name)}: {type(exc).__name__}: {exc}")
+            continue
+        state = entry.get("state")
+        books.append(SessionBook(book=book, state=state if isinstance(state, dict) else {},
+                                 geometry=_geometry(entry.get("geometry")), minimized=bool(entry.get("minimized")),
+                                 maximized=bool(entry.get("maximized")), active=bool(entry.get("active"))))
     preview = document.get("preview")
     active = document.get("active_window")
     settings = document.get("settings")
     comment = document.get("comment", "")
     session = Session(windows=windows, active=active if isinstance(active, int) else None,
                       comment=comment if isinstance(comment, str) else "",
-                      preview_jpeg=_preview(preview), settings=settings if isinstance(settings, dict) else {})
+                      preview_jpeg=_preview(preview), settings=settings if isinstance(settings, dict) else {},
+                      books=books)
     return session, errors
 
 

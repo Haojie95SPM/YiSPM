@@ -32,7 +32,7 @@ grupos del programa (Ver ▸ Personalizar barras de herramientas permite cambiar
 su lista están marcadas con ↳.</p>
 """),
     'reference.shortcuts': (
-        'b43faf5abc',
+        '45ddc78984',
         'Atajos de teclado',
         'Todas las combinaciones de teclas del programa y de este manual.',
         """
@@ -56,7 +56,8 @@ su lista están marcadas con ↳.</p>
 áreas de la FFT 2D)</td></tr>
 <tr><td><k>Shift</k> + arrastrar</td><td>un área cuadrada (zoom) o una línea horizontal / vertical (perfil)</td></tr>
 <tr><td><k>Delete</k></td><td>eliminar el texto, el perfil o la marca de localización elegidos en un mapa; un texto o una flecha en un gráfico</td></tr>
-<tr><td><k>Arrow keys</k></td><td>mover el cursor o el corte elegido de un mapa de línea / de puerta; recorrer las paletas de la Configuración de la
+<tr><td><k>Arrow keys</k></td><td>mover la línea de perfil dibujada o pulsada en último lugar en un mapa (o su punto pulsado) un píxel de
+la imagen, diez con <k>Shift</k>; el cursor o el corte elegido de un mapa de línea / de puerta; recorrer las paletas de la Configuración de la
 paleta</td></tr>
 <tr><td><k>F2</k></td><td>editar el nombre elegido en la lista de la leyenda (Configuración de dibujo de curvas)</td></tr>
 <tr><td><k>F5</k></td><td>explorador de datos: actualizar las carpetas y la lista de archivos</td></tr>

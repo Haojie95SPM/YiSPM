@@ -6,10 +6,12 @@
 
 * colours (background, frame, axis titles, grid and ticks, numbers; each on *Auto* at first — None: the program's,
   View ▸ Theme ▸ Graph Colours, light or dark with the theme, :func:`shown_colour`), lines / symbols / lines and
-  symbols / bars, the waterfall (each curve moved from the one before);
+  symbols / bars (their width), the waterfall (each curve moved from the one before);
 * each curve (:class:`LineStyle`): shown, colour, line style, width and opacity, straight / spline / steps, symbol
   (shape, size, hollow, on every n-th point), error bars (± a value, a percentage or another curve), the area under
-  it filled, its X and Y offsets, the left or a second (right) Y axis, its name in the legend;
+  it filled, its X and Y offsets, the left or a second (right) Y axis, its name in the legend, its own plot type
+  (:data:`CURVE_MODES`: as the graph, line, symbols, bars, horizontal bars, a rug of ticks — a data book's
+  histograms) and its values written at its points;
 * texts and arrows anywhere on the graph (:class:`Annotation`; their colour on Auto: the titles'; dragged with the mouse, a click chooses one — a dashed
   frame, left out of copies — and Delete removes it, double-click: edit, right click: remove);
 * each axis (:class:`AxisStyle`): shown parts, title (HTML: ``<i>``, ``<sub>``…), line and tick widths, tick
@@ -62,10 +64,18 @@ LINE_STYLES = {"solid": QtCore.Qt.PenStyle.SolidLine, "dash": QtCore.Qt.PenStyle
                "dash-dot-dot": QtCore.Qt.PenStyle.DashDotDotLine}
 MODES = {"lines": "Show lines", "circles": "Show circles", "lines_circles": "Show lines and circles",
          "bars": "Show bars"}
+# A curve's own plot type (LineStyle.mode; "": the graph's, MODES) — what the plots of a data book's histograms use
+CURVE_MODES = {"": "As the graph", "lines": "Line", "circles": "Symbols", "lines_circles": "Line + symbols",
+               "bars": "Bars", "hbars": "Horizontal bars", "rug": "Rug (a tick at each X)"}
+BAR_MODES = ("bars", "hbars")
+BAR_WIDTH = 0.8        # bars: their width, this much of the spacing of the points (CurveStyle.bar_width)
+RUG_SIZE = 10          # pixels: the ticks of a rug (its symbol size)
+MAX_LABELS = 400       # values written on a curve (LineStyle.labels): not on a curve of more points
 SYMBOLS = {"o": "Circle", "s": "Square", "t1": "Triangle up", "t": "Triangle down", "d": "Diamond", "p": "Pentagon",
            "h": "Hexagon", "star": "Star", "+": "Plus", "x": "Cross"}  # (pyqtgraph's names)
 CONNECTIONS = {"straight": "Straight", "spline": "Spline (smooth)", "steps": "Steps"}
-ERRORS = {"": "None", "constant": "± a value", "percent": "± a percentage of the value", "curve": "± another curve"}
+ERRORS = {"": "None", "constant": "± a value", "percent": "± a percentage of the value", "curve": "± another curve",
+          "data": "± its own errors"}  # (data: the errors that come with the curve — a data book's Y error column)
 SPLINE_POINTS = 8      # points drawn per interval of a spline (at most MAX_SPLINE_POINTS in all)
 MAX_SPLINE_POINTS = 40000
 SCALE_MODES = {"maxmin": "Max-Min", "auto": "Auto", "user": "User"}
@@ -109,6 +119,7 @@ class AxisStyle:
     # An axis whose unit is not SI (e.g. a.u.) or that has none: the unit written after its title instead of the
     # window's ("": none); None: the window's.  The values are not changed.
     unit_text: str | None = None
+    unsigned: bool = False    # the numbers without their sign (e.g. the counts on both sides of a population pyramid)
 
 
 @dataclasses.dataclass
@@ -148,10 +159,12 @@ class LineStyle:
     connect: str = "straight"       # "straight", "spline" (smooth line through the points), "steps"
     symbol_every: int = 1           # symbols (and error bars) on every n-th point only
     axis: str = "left"              # "left" or "right": the second Y axis, with its own scale
-    errors: str = ""                # error bars: "" (none), "constant", "percent", "curve"
+    errors: str = ""                # error bars: "" (none), "constant", "percent", "curve", "data" (its own)
     error_value: float = 0.0        # ± this (data units), or this percentage of the value
     error_curve: int = -1           # the curve (index) giving the errors ("curve")
     error_cap: float = 0.5          # width of the caps, a fraction of the spacing of the points
+    mode: str = ""                  # its own plot type (CURVE_MODES): "" as the graph's (CurveStyle.mode)
+    labels: bool = False            # its values written at its points (above them; beside horizontal bars)
 
 
 @dataclasses.dataclass
@@ -267,6 +280,7 @@ class CurveStyle:
     label: PanelLabel = dataclasses.field(default_factory=PanelLabel)
     stack_x: float = 0.0  # waterfall: each curve shown moved by this much from the one before (data units)
     stack_y: float = 0.0
+    bar_width: float = BAR_WIDTH  # bars: their width, a fraction of the spacing of the points (1: touching)
     size_cm: tuple[float, float] | None = None  # the graph's width and height as copied and saved (None: as it is)
     size_part: str = "graph"  # what size_cm is the size of (SIZE_PARTS): the whole graph, or its plot box only
     annotations: list[Annotation] = dataclasses.field(default_factory=list)
@@ -283,7 +297,12 @@ class CurveStyle:
 
     def second_axis(self) -> bool:
         """Some curves are drawn against the second Y axis (right)."""
-        return any(line.axis == "right" and line.show for line in self.lines.values())
+        return any(line.axis == "right" and line.show and self.mode_of(line) not in BAR_MODES + ("rug",)
+                   for line in self.lines.values())
+
+    def mode_of(self, line: "LineStyle") -> str:
+        """The plot type a curve is drawn with: its own (:attr:`LineStyle.mode`), else the graph's."""
+        return line.mode if line.mode in CURVE_MODES and line.mode else self.mode
 
     # -- (de)serialisation (window settings: copy / paste, sessions, files) ------
     def to_dict(self) -> dict:
@@ -305,9 +324,10 @@ class CurveStyle:
             for name in COLOUR_NAMES:
                 setattr(style, name, None)
         for name in ("mode", "margin", "text_size", "bold_titles", "font", "stack_x", "stack_y", "colour_by",
-                     "colour_map", "colour_reverse", "colour_range", "colour_low", "colour_high"):
+                     "colour_map", "colour_reverse", "colour_range", "colour_low", "colour_high", "bar_width"):
             if name in data:
                 setattr(style, name, type(getattr(style, name))(data[name]))
+        style.bar_width = min(max(style.bar_width, 0.05), 1.0) if math.isfinite(style.bar_width) else BAR_WIDTH
         if style.colour_by not in COLOUR_BY:
             style.colour_by = ""
         if style.colour_range not in COLOUR_RANGES:
@@ -441,13 +461,16 @@ def number_strings(values, scale: float, spacing: float, notation: str, precisio
 
 
 def _set_tick_strings(axis: pg.AxisItem, style: AxisStyle) -> None:
-    if style.notation == "auto" and style.precision is None:
-        axis.__dict__.pop("tickStrings", None)  # the axis's own numbers
-    else:
+    axis.__dict__.pop("tickStrings", None)  # the axis's own numbers
+    if style.notation != "auto" or style.precision is not None or style.unsigned:
         def tick_strings(values, scale, spacing, axis=axis, style=style):
             if axis.logMode:
-                return pg.AxisItem.logTickStrings(axis, values, scale, spacing)
-            return number_strings(values, scale, spacing, style.notation, style.precision)
+                strings = pg.AxisItem.logTickStrings(axis, values, scale, spacing)
+            elif style.notation == "auto" and style.precision is None:
+                strings = type(axis).tickStrings(axis, values, scale, spacing)
+            else:
+                strings = number_strings(values, scale, spacing, style.notation, style.precision)
+            return [s.lstrip("-\u2212") for s in strings] if style.unsigned and not axis.logMode else strings
         axis.tickStrings = tick_strings
     axis.picture = None
 
@@ -566,15 +589,20 @@ def _apply_titles(plot: pg.PlotWidget, style: CurveStyle) -> None:
 
 def curves_extent(item: pg.PlotItem, index: int) -> tuple[float, float] | None:
     """The lowest and highest X (``index`` 0) or Y (1) of the curves shown, where they are drawn (their offsets
-    included) — pyqtgraph's bounds also have room for the width of the lines; None without curves."""
+    included; a curve drawn as bars: its bars whole, from 0) — pyqtgraph's bounds also have room for the width of the
+    lines; None without curves."""
     lows, highs = [], []
     for data_item in item.listDataItems():
         if not data_item.isVisible():
             continue
+        bars = getattr(data_item, "_bar_rect", None)
         (x0, x1), (y0, y1) = data_item.dataBounds(0), data_item.dataBounds(1)
-        if not all(v is not None and math.isfinite(v) for v in (x0, x1, y0, y1)):
+        if bars is not None:
+            drawn = bars
+        elif not all(v is not None and math.isfinite(v) for v in (x0, x1, y0, y1)):
             continue
-        drawn = data_item.mapRectToParent(QtCore.QRectF(x0, y0, x1 - x0, y1 - y0))  # (offsets, second axis)
+        else:
+            drawn = data_item.mapRectToParent(QtCore.QRectF(x0, y0, x1 - x0, y1 - y0))  # (offsets, second axis)
         low, high = (drawn.left(), drawn.right()) if index == 0 else (drawn.top(), drawn.bottom())
         lows.append(min(low, high))
         highs.append(max(low, high))
@@ -1123,8 +1151,13 @@ def step_edges(x: np.ndarray) -> np.ndarray:
     return np.concatenate([[x[0] - (middles[0] - x[0])], middles, [x[-1] + (x[-1] - middles[-1])]])
 
 
-def error_values(line: LineStyle, x: np.ndarray, y: np.ndarray, items: list) -> np.ndarray | None:
-    """The ± errors of each point of a curve (:attr:`LineStyle.errors`); None for no error bars."""
+def error_values(line: LineStyle, x: np.ndarray, y: np.ndarray, items: list,
+                 own: np.ndarray | None = None) -> np.ndarray | None:
+    """The ± errors of each point of a curve (:attr:`LineStyle.errors`); None for no error bars.  ``own``: the errors
+    that come with the curve ("data": its window gives them while it shows the curve as they were measured, else
+    None)."""
+    if line.errors == "data":
+        return np.abs(np.asarray(own, dtype=float)) if own is not None and len(own) == len(y) else None
     if line.errors == "constant" and line.error_value > 0:
         return np.full(len(y), float(line.error_value))
     if line.errors == "percent" and line.error_value > 0:
@@ -1144,11 +1177,13 @@ def error_values(line: LineStyle, x: np.ndarray, y: np.ndarray, items: list) -> 
 
 
 def _side_extent(items_lines: list, shifts: list) -> tuple[float, float] | None:
-    """The lowest and highest Y of curves (with their Y offsets), in their own units."""
+    """The lowest and highest Y of curves (with their Y offsets), in their own units (bars: from 0)."""
     lows, highs = [], []
-    for (data_item, _line), (_dx, dy) in zip(items_lines, shifts):
+    for (data_item, line), (_dx, dy) in zip(items_lines, shifts):
         low, high = data_item.dataBounds(1)
         if low is not None and high is not None and math.isfinite(low) and math.isfinite(high):
+            if line.mode == "bars":
+                low, high = min(low, 0.0), max(high, 0.0)
             lows.append(low + dy)
             highs.append(high + dy)
     return (min(lows), max(highs)) if lows and max(highs) > min(lows) else None
@@ -1209,9 +1244,11 @@ def _second_axis(plot: pg.PlotWidget, style: CurveStyle, drawn: list) -> dict[in
         signals = {getattr(drawn[k][0], "signal", None) for k in ks}
         if len(signals) == 1 and None not in signals:
             set_axis_label(axis, *signals.pop())
-        elif axis is right_axis:
+        elif axis is right_axis:  # (curves of one unit: numbered in it, e.g. nS — not in raw numbers)
             names = {drawn[k][0].name() for k in ks}
-            set_axis_label(axis, names.pop() if len(names) == 1 else "Second axis", "")
+            units = {signal[1] for signal in signals if signal is not None}
+            set_axis_label(axis, names.pop() if len(names) == 1 else "Second axis",
+                           units.pop() if len(units) == 1 and None not in signals else "")
     return {k: QtGui.QTransform(1.0, 0.0, 0.0, factor, drawn[k][2][0], low + (drawn[k][2][1] - r_low) * factor)
             for k in on_right}
 
@@ -1727,6 +1764,54 @@ def value_segments(x: np.ndarray, y: np.ndarray, table: np.ndarray, low: float, 
     return items
 
 
+def _rug_symbol() -> QtGui.QPainterPath:
+    """A rug's tick: a line up from the point, one symbol size long."""
+    path = QtGui.QPainterPath()
+    path.moveTo(0.0, 0.0)
+    path.lineTo(0.0, -1.0)  # (a symbol's Y goes down the screen)
+    return path
+
+
+RUG_SYMBOL = _rug_symbol()
+
+
+def _bar_item(x: np.ndarray, y: np.ndarray, dx: float, dy: float, horizontal: bool, fraction: float,
+              colour: QtGui.QColor) -> pg.BarGraphItem:
+    """Bars from 0 to each value — up from Y = 0 at each X, or (``horizontal``) along X from X = 0 at each Y —,
+    ``fraction`` of the spacing of the points wide; touching bars (a histogram) have a darker edge."""
+    along = y if horizontal else x
+    steps = np.abs(np.diff(np.sort(along)))
+    width = fraction * float(np.median(steps[steps > 0])) if np.any(steps > 0) else fraction
+    edge = pg.mkPen(QtGui.QColor(colour).darker(160), width=1) if fraction >= 0.95 else None
+    if horizontal:
+        return pg.BarGraphItem(x0=np.minimum(x, 0.0) + dx, width=np.abs(x), y=y + dy, height=width, brush=colour,
+                               pen=edge)
+    return pg.BarGraphItem(x=x + dx, y0=dy, height=y, width=width, brush=colour, pen=edge)
+
+
+def _write_values(plot: pg.PlotWidget, x: np.ndarray, y: np.ndarray, where: str, style: CurveStyle,
+                  data_item: pg.PlotDataItem) -> None:
+    """The values of a curve written at its points (:attr:`LineStyle.labels`): its Y above each point, or (``where``
+    "beside": horizontal bars) its X beside the bar's end — in the colour of the axis titles, the numbers' size; not for
+    more than :data:`MAX_LABELS` points."""
+    if not len(x) or len(x) > MAX_LABELS:
+        return
+    view = plot.getPlotItem().getViewBox()
+    colour = QtGui.QColor(*shown_colour(plot, style, "titles"))
+    font = QtGui.QFont(style.font) if style.font else QtGui.QFont()
+    font.setPointSizeF(style.text_size)
+    for px, py in zip(x, y):
+        value = abs(px) if where == "beside" else py
+        anchor = ((0.0, 0.5) if px >= 0 else (1.0, 0.5)) if where == "beside" else (0.5, 1.0)
+        text = pg.TextItem(f"{value:.4g}", color=colour, anchor=anchor)
+        text.setFont(font)
+        text.setPos(float(px), float(py))
+        text.setVisible(data_item.isVisible())
+        view.addItem(text, ignoreBounds=True)
+        plot._style_extras.append(text)
+        data_item._style_extras.append(text)
+
+
 def _restyle_curves(plot: pg.PlotWidget, full: bool) -> None:
     style: CurveStyle | None = getattr(plot, "curve_style", None)
     if style is None:
@@ -1736,7 +1821,7 @@ def _restyle_curves(plot: pg.PlotWidget, full: bool) -> None:
     view = item.getViewBox()
     for bars in getattr(plot, "_style_bars", []):
         if bars.scene() is not None:
-            item.removeItem(bars)
+            view.removeItem(bars)
     plot._style_bars = []
     for extra in getattr(plot, "_style_extras", []):  # splines, steps, symbols of every n-th point, error bars
         if extra.scene() is not None:
@@ -1755,7 +1840,11 @@ def _restyle_curves(plot: pg.PlotWidget, full: bool) -> None:
         drawn.append((data_item, line, (line.x_offset + shown * style.stack_x, line.y_offset + shown * style.stack_y)))
         if line.show:
             shown += 1
-    transforms = _second_axis(plot, style, drawn) if style.mode != "bars" else _second_axis(plot, style, [])
+    # (each curve's own plot type; bars and rugs stay on the left axis — the second one is for lines and symbols)
+    typed = [(data_item, dataclasses.replace(line, mode=style.mode_of(line),
+                                             axis="left" if style.mode_of(line) in BAR_MODES + ("rug",) else line.axis),
+              shift) for data_item, line, shift in drawn]
+    transforms = _second_axis(plot, style, typed)
     table = palette_table(style)
     shown_items = [k for k, (_item, line, _shift) in enumerate(drawn) if line.show]
     given = palette_colours(style, [line.show for _item, line, _shift in drawn])
@@ -1803,28 +1892,50 @@ def _restyle_curves(plot: pg.PlotWidget, full: bool) -> None:
             data_item.setTransform(transform)
             data_item.setPos(*position)
             data_item.informViewBoundsChanged()  # (the automatic range includes the curve where it is now)
-        if style.mode == "bars":  # bars from 0 to each value
+        mode = style.mode_of(line)
+        data_item._bar_rect = None  # (where its bars are: the automatic range, curves_extent)
+        if mode in BAR_MODES:  # bars from 0 to each value (horizontal ones: from X = 0)
             data_item.setPen(None)
-            data_item.setSymbol(None)
             data_item.setFillLevel(None)
+            # (its legend's sample: a square of the bars' colour — the curve's own symbols hidden)
+            data_item.setSymbol("s")
+            data_item.setSymbolSize(10)
+            data_item.setSymbolPen(pg.mkPen(QtGui.QColor(colour).darker(160)))
+            data_item.setSymbolBrush(pg.mkBrush(colour))
+            data_item._drawn_apart = (True, True)
+            _keep_drawn_apart(data_item)
             x, y = data_item.getData()
-            if x is not None and len(x) and data_item.isVisible():
+            if x is not None and len(x):
                 ok = np.isfinite(x) & np.isfinite(y)
-                steps = np.abs(np.diff(np.sort(x[ok])))
-                width = 0.8 * float(np.median(steps[steps > 0])) if np.any(steps > 0) else 1.0
-                bars = pg.BarGraphItem(x=x[ok] + dx, y0=dy, height=y[ok], width=width, brush=colour, pen=None)
-                item.addItem(bars)
+                bars = _bar_item(x[ok], y[ok], dx, dy, mode == "hbars", style.bar_width, colour)
+                rect = bars.boundingRect()
+                data_item._bar_rect = rect if rect.isValid() and ok.any() else None
+                bars.setVisible(data_item.isVisible())  # (with its curve: a click on its legend hides both)
+                bars.setZValue(data_item.zValue() - 1)  # (under the curves drawn with them: a normal curve, a rug)
+                view.addItem(bars)  # (in the view, not the graph's curves: its list of curves stays theirs)
                 plot._style_bars.append(bars)
+                data_item._style_extras.append(bars)
+                if line.labels:
+                    _write_values(plot, x[ok] + dx, y[ok] + dy, "beside" if mode == "hbars" else "above", style,
+                                  data_item)
             continue
         x, y = data_item.getData()
         has_data = x is not None and len(x) > 1
-        circles = style.mode in ("circles", "lines_circles")
+        if mode == "rug":  # a tick up from each point (its Y: the bottom of the ticks)
+            data_item.setPen(None)
+            data_item.setFillLevel(None)
+            data_item.setSymbol(RUG_SYMBOL)
+            data_item.setSymbolSize(line.symbol_size or RUG_SIZE)
+            data_item.setSymbolPen(pg.mkPen(colour, width=max(1.0, pen.widthF() * 0.8)))
+            data_item.setSymbolBrush(None)
+            continue
+        circles = mode in ("circles", "lines_circles")
         symbol = line.symbol if line.symbol is not None else ("o" if circles else data_item._window_symbol)
         size = line.symbol_size or (SYMBOL_SIZE if circles or line.symbol else data_item._window_symbol_size)
         every = max(1, int(line.symbol_every))
         fill = QtGui.QColor(colour)
         fill.setAlphaF(max(0.0, min(1.0, line.fill_opacity)))
-        lines_drawn = style.mode in ("lines", "lines_circles")
+        lines_drawn = mode in ("lines", "lines_circles")
         # The curve keeps its look (its legend shows it) but its own line or symbols are hidden when others are
         # drawn instead: a spline or steps, symbols on every n-th point.
         data_item._drawn_apart = (lines_drawn and line.connect in ("spline", "steps") and has_data,
@@ -1854,7 +1965,8 @@ def _restyle_curves(plot: pg.PlotWidget, full: bool) -> None:
         if data_item._drawn_apart[1]:
             add(pg.ScatterPlotItem(x[::every], y[::every], symbol=symbol, size=size, pen=symbol_pen,
                                    brush=symbol_brush), data_item)
-        errors = error_values(line, x, y, data_items) if has_data and not style.scale["y"].log else None
+        errors = error_values(line, x, y, data_items, getattr(data_item, "data_errors", None)) \
+            if has_data and not style.scale["y"].log else None
         if errors is not None:
             xe, ye, ee = x[::every], y[::every], errors[::every]
             ok = np.isfinite(xe) & np.isfinite(ye) & np.isfinite(ee)
@@ -1863,6 +1975,9 @@ def _restyle_curves(plot: pg.PlotWidget, full: bool) -> None:
             if ok.any():
                 add(pg.ErrorBarItem(x=xe[ok], y=ye[ok], top=ee[ok], bottom=ee[ok], beam=cap,
                                     pen=pg.mkPen(colour, width=max(1.0, pen.widthF() * 0.8))), data_item)
+        if line.labels and has_data and data_item.isVisible() and k not in transforms:
+            ok = np.isfinite(x) & np.isfinite(y)
+            _write_values(plot, x[ok] + dx, y[ok] + dy, "above", style, data_item)
     _zero_markers(plot, style)
     _apply_titles(plot, style)
     _apply_legend(plot, style)
@@ -2390,6 +2505,14 @@ class CurveDrawSettingsDialog(QtWidgets.QDialog):
         layout.addWidget(colours)
         general = QtWidgets.QGroupBox("General settings")
         self.radio_mode = _radios(general, MODES)
+        self.spin_bar_width = _int_spin(5, 100, " %")
+        self.spin_bar_width.setToolTip("The width of the bars, in % of the spacing of the points (100 %: touching, as in "
+                                       "a histogram)")
+        bar_width = QtWidgets.QHBoxLayout()
+        bar_width.addWidget(QtWidgets.QLabel("Bar width:"))
+        bar_width.addWidget(self.spin_bar_width)
+        bar_width.addStretch(1)
+        general.layout().addLayout(bar_width, len(MODES), 0)
         layout.addWidget(general)
         stack = QtWidgets.QGroupBox("Waterfall: each curve moved from the one before")
         stack.setToolTip("Stacked curves (e.g. spectra along a line): curve n is moved by n times these values "
@@ -2525,6 +2648,17 @@ class CurveDrawSettingsDialog(QtWidgets.QDialog):
         line_grid.addWidget(self.combo_connect, 2, 1, 1, 2)
         line_grid.addWidget(QtWidgets.QLabel("Y axis:"), 2, 3)
         line_grid.addWidget(self.combo_axis, 2, 4)
+        self.combo_curve_mode = QtWidgets.QComboBox()
+        for key, text in CURVE_MODES.items():
+            self.combo_curve_mode.addItem(text, key)
+        self.combo_curve_mode.setToolTip("This curve's own plot type — As the graph: General settings (Show lines, "
+                                         "circles…); bars, horizontal bars (from X = 0 at each Y), or a rug: a tick up "
+                                         "from each point (e.g. the values under a histogram)")
+        self.chk_labels = QtWidgets.QCheckBox("Write its values")
+        self.chk_labels.setToolTip("Its values written above its points or bars (beside horizontal bars)")
+        line_grid.addWidget(QtWidgets.QLabel("Drawn as:"), 3, 0)
+        line_grid.addWidget(self.combo_curve_mode, 3, 1, 1, 2)
+        line_grid.addWidget(self.chk_labels, 3, 3, 1, 2)
         layout.addWidget(line)
 
         symbol = QtWidgets.QGroupBox("Symbols")
@@ -2594,7 +2728,7 @@ class CurveDrawSettingsDialog(QtWidgets.QDialog):
         layout.addStretch(1)
         self.line_widgets = (self.combo_line, self.chk_all_lines, self.swatch_line, self.combo_style, self.spin_width,
                              self.chk_show_line, self.spin_opacity, self.combo_connect, self.combo_axis,
-                             self.combo_symbol, self.spin_symbol_size, self.spin_every, self.chk_hollow,
+                             self.combo_curve_mode, self.chk_labels, self.combo_symbol, self.spin_symbol_size, self.spin_every, self.chk_hollow,
                              self.combo_errors, self.edit_error_value, self.combo_error_curve, self.spin_error_cap,
                              self.chk_fill, self.spin_fill_opacity, self.edit_x_offset, self.edit_y_offset)
         for widget in self.line_widgets:
@@ -2602,12 +2736,12 @@ class CurveDrawSettingsDialog(QtWidgets.QDialog):
         self.combo_line.currentIndexChanged.connect(self._line_changed)
         self.swatch_line.changed.connect(self._store_line)
         for widget in (self.combo_style, self.combo_symbol, self.combo_connect, self.combo_axis, self.combo_errors,
-                       self.combo_error_curve):
+                       self.combo_error_curve, self.combo_curve_mode):
             widget.currentIndexChanged.connect(self._store_line)
         for widget in (self.spin_width, self.spin_opacity, self.spin_symbol_size, self.spin_fill_opacity,
                        self.spin_every, self.spin_error_cap):
             widget.valueChanged.connect(self._store_line)
-        for widget in (self.chk_show_line, self.chk_hollow, self.chk_fill):
+        for widget in (self.chk_show_line, self.chk_hollow, self.chk_fill, self.chk_labels):
             widget.toggled.connect(self._store_line)
         for widget in (self.edit_x_offset, self.edit_y_offset, self.edit_error_value):
             widget.editingFinished.connect(self._store_line)
@@ -2764,6 +2898,10 @@ class CurveDrawSettingsDialog(QtWidgets.QDialog):
         right.addWidget(ticks, 0, 0)
         notation = QtWidgets.QGroupBox("Notation")
         self.radio_notation = _radios(notation, NOTATIONS)
+        self.chk_unsigned = QtWidgets.QCheckBox("Without their sign")
+        self.chk_unsigned.setToolTip("The numbers of this axis without their minus sign (e.g. the counts to the left of a "
+                                     "population pyramid); the values are not changed")
+        notation.layout().addWidget(self.chk_unsigned, len(NOTATIONS), 0)
         right.addWidget(notation, 1, 0)
         right.setRowStretch(2, 1)
         grid.addLayout(right, 1, 2)
@@ -3272,6 +3410,8 @@ class CurveDrawSettingsDialog(QtWidgets.QDialog):
         self._unit_hint(self.edit_y_offset, y_direction)
         self.combo_connect.setCurrentIndex(max(self.combo_connect.findData(line.connect), 0))
         self.combo_axis.setCurrentIndex(max(self.combo_axis.findData(line.axis), 0))
+        self.combo_curve_mode.setCurrentIndex(max(self.combo_curve_mode.findData(line.mode), 0))
+        self.chk_labels.setChecked(line.labels)
         self.spin_every.setValue(max(1, line.symbol_every))
         self.combo_errors.setCurrentIndex(max(self.combo_errors.findData(line.errors), 0))
         self.edit_error_value.setText(self._error_text(line.error_value, line.errors, line.axis))
@@ -3330,7 +3470,8 @@ class CurveDrawSettingsDialog(QtWidgets.QDialog):
             connect=self.combo_connect.currentData(), axis=axis,
             symbol_every=self.spin_every.value(), errors=errors, error_value=self._error_value(errors, axis),
             error_curve=self.combo_error_curve.currentData() if errors == "curve" else -1,
-            error_cap=self.spin_error_cap.value() / 100)
+            error_cap=self.spin_error_cap.value() / 100, mode=self.combo_curve_mode.currentData() or "",
+            labels=self.chk_labels.isChecked())
 
     def _store_line(self, *_args) -> None:
         if self._loading or not self.curves:
@@ -3502,6 +3643,7 @@ class CurveDrawSettingsDialog(QtWidgets.QDialog):
         self.chk_zero.setChecked(self.style_.zero_markers[DIRECTION[self._side]])
         self.radio_ticks["both" if axis.ticks_both else "in" if axis.ticks_in else "out"].setChecked(True)
         self.radio_notation[axis.notation].setChecked(True)
+        self.chk_unsigned.setChecked(axis.unsigned)
         (self.radio_precision_user if axis.precision is not None else self.radio_precision_auto).setChecked(True)
         self.spin_precision.setValue(axis.precision or 3)
         self.spin_precision.setEnabled(axis.precision is not None)
@@ -3674,7 +3816,7 @@ class CurveDrawSettingsDialog(QtWidgets.QDialog):
             angle=_checked(self.radio_angle, 0), title=title,
             line_width=self.spin_line_width.value(), tick_width=self.spin_tick_width.value(),
             tick_length=self.spin_tick_length.value(), ticks_both=self.radio_ticks["both"].isChecked(),
-            minor_ticks=self.spin_minor.value(), unit=unit, unit_text=unit_text)
+            minor_ticks=self.spin_minor.value(), unit=unit, unit_text=unit_text, unsigned=self.chk_unsigned.isChecked())
         self.style_.zero_markers[DIRECTION[self._side]] = self.chk_zero.isChecked()
         mode = _checked(self.radio_scale, "auto")
         low, high, increment = self._scale_numbers()  # (typed in the unit of the axis's numbers: in SI)
@@ -3709,6 +3851,7 @@ class CurveDrawSettingsDialog(QtWidgets.QDialog):
         self._store_side()
         self._store_annotation()
         style.mode = _checked(self.radio_mode, "lines")
+        style.bar_width = self.spin_bar_width.value() / 100
         style.colour_by = self.combo_colour_by.currentData() or ""
         palette = self.combo_curve_palette.currentData() or ""
         style.colour_map = "" if palette == colormaps.DEFAULT_COLORMAP else palette  # ("": the default one)
@@ -3740,6 +3883,7 @@ class CurveDrawSettingsDialog(QtWidgets.QDialog):
         for key, swatch in self.swatches.items():
             swatch.set_colour(getattr(style, key))
         self.radio_mode[style.mode if style.mode in MODES else "lines"].setChecked(True)
+        self.spin_bar_width.setValue(round(style.bar_width * 100))
         self.combo_colour_by.setCurrentIndex(max(0, self.combo_colour_by.findData(style.colour_by)))
         palette = style.colour_map or colormaps.DEFAULT_COLORMAP
         if self.combo_curve_palette.findData(palette) < 0:

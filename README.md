@@ -106,7 +106,10 @@ the 2D materials of van der Waals heterostructures drawn on their optical pictur
 the tools on.
 
 **Workflow and documentation.**  Processing steps are recorded in a history that can be undone, re-applied and saved
-with the data; repetitive tasks can be automated with routines (a programming interface); and a built-in user manual
+with the data; data books hold numbers in columns on sheets — typed, pasted from a spreadsheet, imported from text
+files or computed by column formulas, with their statistics — and plot them as curves with error bars for every curve
+tool, with two Y axes, as waterfalls, in panels or as histograms; repetitive tasks can be automated with routines (a
+programming interface); and a built-in user manual
 explains every tool — how to use it and how it works, with its formulas — in English, Spanish and Simplified Chinese.
 The interface is available in English, Spanish, Simplified Chinese, French, German, Finnish, Hindi, Brazilian
 Portuguese, Japanese, Korean, Czech, Italian, Russian, Polish, Arabic, Kazakh, Telugu, Vietnamese, Dutch, Ukrainian,

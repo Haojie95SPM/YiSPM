@@ -995,14 +995,16 @@ los átomos).  Para comparar con una medida, [[analysis.lattice]] dibuja la red 
 la imagen sintética.</tip>
 """),
     'advanced.heterostructure': (
-        '5ba42036b8',
+        '6b19b72790',
         'Bordes de heteroestructuras vdW',
         'Dibujar los bordes de los materiales 2D de un apilamiento de van der Waals sobre su imagen óptica, a partir de imágenes AFM del apilamiento (que muestran el apilamiento) y de la imagen (que muestra todo el dispositivo).',
         """
-<p><m>Procesamiento avanzado ▸ Varios ▸ Bordes de heteroestructuras vdW</m> (una ventana, que queda abierta) contornea los
+<p><m>Procesamiento avanzado ▸ Varios ▸ Bordes de heteroestructuras vdW (Beta)</m> (una ventana, que queda abierta) contornea los
 materiales de un apilamiento — grafeno, hBN, grafito o cualquier otro — sobre su imagen óptica.  En la imagen óptica apenas
 se ve el apilamiento; en las imágenes AFM (topografía, fase, amplitud…) sí, pero en un campo más pequeño.  La herramienta
 coloca las imágenes AFM sobre la imagen a su tamaño real y encuentra cada material en ambas.</p>
+<note><b>Beta</b>: la herramienta es nueva y aún no está terminada ni probada en muchos dispositivos — compruebe los
+contornos que dibuja antes de usarlos.</note>
 <h3>1. Imágenes AFM</h3>
 <p>Se listan los canales de las ventanas de imagen calibradas del espacio de trabajo: marque los que desea usar — varios
 canales de un barrido, varios barridos.  Se toman tal como están procesados en sus ventanas (nivélelos allí primero:

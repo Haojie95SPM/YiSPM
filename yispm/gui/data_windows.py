@@ -31,6 +31,7 @@ import pyqtgraph as pg
 from PySide6 import QtCore, QtGui, QtWidgets
 
 from ..core.data import Axis, Channel, GridData, ImageData, MovieData, SPMData, SpectrumData
+from ..core.databook import ERRORS_META, panel_layout
 from ..core.units import format_quantity, parse_quantity, parse_unit, prefixed_unit
 from ..processing.grid import (MIRROR_NOTES, crop_grid, mirror_grid, mirrored_step, point_on_image, point_position,
                                recalibrate_grid_frame, redimension_grid, region_corners, region_points, rotate_grid)
@@ -3541,6 +3542,16 @@ class SpectrumWindow(DataWindow):
                             unit=unit, x_unit=ds.x.unit, at=self.norm.point)
         return x, y, normalised_name(name, method), unit
 
+    def curve_errors(self, channel: Channel, y: np.ndarray, unit: str) -> np.ndarray | None:
+        """The ± errors that come with ``channel`` (a data book's Y error column: :data:`.databook.ERRORS_META`) for
+        its curve as plotted (``y`` in ``unit``) — while it is shown as it was measured (no curve processing, no
+        normalisation, its own unit); else None (no error bars from them)."""
+        errors = channel.meta.get(ERRORS_META)
+        if not isinstance(errors, np.ndarray) or self.curve_steps or self.normalisation() != "none" \
+                or unit != channel.unit or len(errors) != len(y):
+            return None
+        return errors
+
     # -- average -----------------------------------------------------------
     def average_curve(self) -> tuple[np.ndarray, np.ndarray, str] | None:
         """``(x, mean, unit)`` of the plotted curves, or None (fewer than 2 curves, or different units)."""
@@ -3624,6 +3635,7 @@ class SpectrumWindow(DataWindow):
         for channel in self.shown_channels():
             x, y, _, unit = self.curve(channel)
             meta = {**channel.meta, "Processing": self.processing_text()}
+            meta.pop(ERRORS_META, None)  # (the errors of the values measured: not of the processed ones)
             if shifted:  # (opened again: not shifted twice, nor taken for the zero of the current)
                 meta.setdefault(X_OFFSET_META, self.x_offset_text())
             new.append(dataclasses.replace(channel, name=self.signal_name(channel), unit=unit, data=y,
@@ -3854,6 +3866,7 @@ class SpectrumWindow(DataWindow):
             x, y, label, unit = self.curve(channel)
             item = self.plot.plot(x, y, pen=pen, name=label, connect="finite")
             item.signal = (self.signal_name(channel), unit)  # (Curve drawn settings: the second Y axis's title)
+            item.data_errors = self.curve_errors(channel, y, unit)  # (± its own errors: Curve drawn settings)
             item.channel_row = k  # (its row in the list of channels: marked in its colour)
             names.add(self.signal_name(channel))
             units.add(unit)
@@ -4942,5 +4955,8 @@ def create_data_window(dataset: SPMData, options: dict[str, bool] | None = None)
             return HeterostructureWindow(dataset, options=options)
         return ImageWindow(dataset, options=options)
     if isinstance(dataset, SpectrumData):
+        if panel_layout(dataset) is not None:  # curves in panels (a data book's multi-panel plots)
+            from .panels_window import PanelsWindow  # imported here: it builds on this module
+            return PanelsWindow(dataset)
         return SpectrumWindow(dataset)
     raise TypeError(f"No viewer for {type(dataset).__name__}")

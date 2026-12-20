@@ -291,8 +291,8 @@ add a cut (multiple cuts); while drawing areas or points: finish.</td></tr>
 or mark chosen on a map</td></tr>
 <tr><td><k>Esc</k></td><td>cancel the mouse tool in progress</td><td><k>Backspace</k></td><td>remove the last area or point
 drawn</td></tr>
-<tr><td><k>Arrow keys</k></td><td colspan="3">move the chosen cursor or cut of a line or gate map; browse palettes in
-Palette settings</td></tr>
+<tr><td><k>Arrow keys</k></td><td colspan="3">move the profile line drawn or clicked last (or its point clicked) by a
+pixel of the image; move the chosen cursor or cut of a line or gate map; browse palettes in Palette settings</td></tr>
 </table>
 <p>The complete list is in [[reference.shortcuts]].</p>
 """, see=("reference.shortcuts",)),

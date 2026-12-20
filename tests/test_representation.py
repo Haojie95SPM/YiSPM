@@ -690,7 +690,7 @@ class MainWindowTests(_Base):
                           ["Measure", "Measure two points", "1D Fourier transform", "Find peaks", "Statistics",
                            "Localize acquisition"],
                           ["Merge curves", "Subtract curve", "Graph align", "Average line", "Average spectrum",
-                           "Extract line", "Curve to image", "Duplicate"]])
+                           "Extract line", "Curve to image", "Send to Data Book", "Duplicate"]])
         self.assertTrue(all(not a.icon().isNull() for group in curve_groups for a in group))
         # Recalibrate: a button with a drop-down list (user's wish), Recalibrate a curve at first
         self.assertEqual([a.iconText() for a in main.curve_recalibrate_button.menu().actions()],

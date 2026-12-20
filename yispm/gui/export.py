@@ -259,6 +259,36 @@ def emf_picture(plot: QtWidgets.QGraphicsView, map_only: bool) -> bytes:
     return emf.emf_from_svg_parts(parts, max(1, round(size.width())), max(1, round(size.height())), dpi=SCREEN_DPI)
 
 
+def _pdf_writer(path: Path, size: QtCore.QSizeF, title: str) -> tuple[QtGui.QPdfWriter, int]:
+    """A one-page PDF of ``size`` screen pixels, and its resolution."""
+    writer = QtGui.QPdfWriter(str(path))
+    resolution = round(portable.font_dpi())  # (see write_pdf)
+    writer.setResolution(resolution)
+    writer.setCreator(f"{APP_NAME} {__version__}")
+    writer.setTitle(title)
+    points = QtCore.QSizeF(size.width() * 72 / SCREEN_DPI, size.height() * 72 / SCREEN_DPI)
+    writer.setPageSize(QtGui.QPageSize(points, QtGui.QPageSize.Unit.Point, "",
+                                       QtGui.QPageSize.SizeMatchPolicy.ExactMatch))
+    writer.setPageMargins(QtCore.QMarginsF(0, 0, 0, 0))
+    return writer, resolution
+
+
+def write_figure_pdf(path: Path, figure, title: str = "") -> None:
+    """A one-page PDF of the panels of a window of panels together (:class:`.panels_window.PanelFigure`), with
+    their size on screen (vector graphics)."""
+    writer, resolution = _pdf_writer(path, QtCore.QSizeF(figure.figure_size()), title)
+    painter = QtGui.QPainter()
+    if not painter.begin(writer):
+        raise OSError(f"Could not write {path.name}")
+    try:
+        if resolution != round(SCREEN_DPI):
+            painter.scale(resolution / SCREEN_DPI, resolution / SCREEN_DPI)
+        painter.setRenderHints(QtGui.QPainter.RenderHint.Antialiasing | QtGui.QPainter.RenderHint.TextAntialiasing)
+        figure.render_figure(painter)
+    finally:
+        painter.end()
+
+
 def write_pdf(path: Path, plot: QtWidgets.QGraphicsView, map_only: bool, title: str = "") -> None:
     """A one-page PDF with the size of the plot on screen (vector graphics)."""
     size = picture_size(plot, map_only)
@@ -441,15 +471,29 @@ def save(path: Path, fmt: SaveFormat, window, plot, map_only: bool = True, dpi: 
     map_only = map_only and is_map
     what = "map" if map_only else "plot"
     view = window.picture_view() if hasattr(window, "picture_view") else None
-    if fmt.kind == "raster" and view is not None:  # the 3D view, as shown
+    shown = getattr(view, "picture_name", "3D view")  # (a 3D view, or the panels of a window of panels)
+    figure = view if hasattr(view, "vector_parts") else None  # (the panels: vector graphics of them together)
+    if fmt.kind == "raster" and view is not None:  # the 3D view (the panels), as shown
         factor = min(max(dpi / 96.0, 1.0), 4000 / max(view.width(), view.height(), 1))
         # (on a transparent background: the views that can draw without theirs — the images' 3D view)
         clear = transparent and fmt in TRANSPARENT_FORMATS and getattr(view, "transparent_pictures", False)
         size = (round(view.width() * factor), round(view.height() * factor))
         image = view.picture_at(*size, transparent=True) if clear else view.picture_at(*size)
         write_raster(path, image, fmt, quality)
-        return (f"Saved the 3D view as {path.name} ({image.width()}×{image.height()} pixels"
+        return (f"Saved the {shown} as {path.name} ({image.width()}×{image.height()} pixels"
                 + (", transparent background)" if clear else ")"))
+    if figure is not None and fmt in (SVG, PDF, EMF):
+        if fmt is PDF:
+            write_figure_pdf(path, figure, title=window.windowTitle())
+        else:
+            parts, (width, height) = figure.vector_parts()
+            if fmt is SVG:
+                path.write_bytes(merge_svg(parts))
+            else:
+                from . import emf
+
+                path.write_bytes(emf.emf_from_svg_parts(parts, width, height, dpi=SCREEN_DPI))
+        return f"Saved the {shown} as {path.name} (vector graphics)"
     if fmt.kind == "raster":
         clear = transparent and fmt in TRANSPARENT_FORMATS and not map_only
         image = raster_picture(plot, map_only, dpi, transparent=clear)

@@ -45,6 +45,7 @@ UI_TEXTS = ("User Manual", "User manual", "Manual", "Index", "Search the manual 
             "Where to find it (the icon: its tool bar button)", "In this chapter", "See also", "In the code:",
             "Open the manual from the program (Help ▸ User manual) to see this list.", "Item", "Button",
             "What it does", "Page", "Group {number}", "Main tool bar", "Image tool bar", "Curve tool bar",
+            "Data book tool bar",
             "(a button with ↳ items below it has a drop-down list: the first tool on the button, the others in its "
             "list)")
 

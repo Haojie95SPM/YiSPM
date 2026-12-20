@@ -306,6 +306,170 @@ Las herramientas de mapas aplican sus fórmulas a <i>M</i> como a una imagen cuy
 unidades de esos ejes).</p>
 </how>
 """),
+    'windows.data-book': (
+        'bc6f85f805',
+        'Libros de datos',
+        'Números en columnas sobre hojas — escritos, pegados, importados, calculados con fórmulas — representados con barras de error, con sus estadísticas.',
+        """
+<p><m>Ventana ▸ Abrir libro de datos</m> abre un nuevo <b>libro de datos</b>, "Data book 1", "Data book 2"…: una tabla de columnas en
+una o varias <b>hojas</b>, para números escritos a mano, pegados desde una hoja de cálculo, importados de archivos de texto o calculados
+a partir de otras columnas — y representados como ventanas de curvas, donde funcionan todas las herramientas de curvas.  Mientras un
+libro de datos es la ventana activa, la <b>barra de herramientas del libro de datos</b> muestra sus herramientas: Deshacer y Rehacer, los
+archivos de texto, ordenar, las estadísticas, el aspecto de las celdas y, por último, los gráficos.</p>
+<h3>Columnas</h3>
+<ul>
+<li>Cada columna tiene un <b>nombre corto</b> — A, B, … Z, AA… — y una <b>función en los gráficos</b>, escrita en su encabezado: A(X),
+B(Y).  Un libro nuevo tiene una columna X y una columna Y.  Clic derecho ▸ <i>Establecer como</i>: X, Y, Z, Error de X, Error de Y,
+Etiqueta o Ignorar.</li>
+<li>Sobre los valores, las filas <b>Nombre largo</b>, <b>Unidades</b>, <b>Comentarios</b> y <b>F(x)=</b> (la fórmula de la columna).
+El nombre largo nombra la curva y su eje; las unidades son las de los valores (V, mV, nm, pA…).</li>
+<li>Doble clic en el encabezado de una columna para sus propiedades; clic derecho en una celda o un encabezado para el menú:
+<i>Representar</i>, <i>Estadísticas de columnas</i> / <i>de filas</i>, <i>Establecer valores de columna</i>, <i>Rellenar la columna
+con</i> (números de fila, números aleatorios), <i>Añadir</i> / <i>Insertar</i> / <i>Eliminar columna</i>, <i>Insertar</i> /
+<i>Eliminar filas</i>, <i>Añadir 10 filas</i>, <i>Deshacer</i>, <i>Rehacer</i>, <i>Copiar</i>, <i>Pegar</i>, <i>Borrar</i>,
+<i>Importar archivos de texto</i>, <i>Exportar la hoja como texto</i>.</li>
+</ul>
+<h3>Escribir, pegar, deshacer</h3>
+<ul>
+<li>Escriba en una celda (un número o un texto); <k>Enter</k> pasa a la celda de abajo, <k>Tab</k> a la de la derecha; <k>F2</k>
+edita la celda.  Al escribir en la última fila se añade una fila más debajo.</li>
+<li><k>Ctrl+V</k> pega celdas copiadas de una hoja de cálculo o de un texto (columnas separadas por tabulaciones) a partir de la celda
+actual, con más filas y columnas si hacen falta.  Pegada en la primera fila, una primera línea de nombres sobre los números rellena
+<i>Nombre largo</i> y <i>Unidades</i>: "Bias (mV)" da el nombre largo Bias y las unidades mV.  También se leen los números con coma
+decimal (1,5).</li>
+<li><k>Ctrl+C</k> copia las celdas seleccionadas (columnas enteras: con una primera línea de sus nombres), <k>Ctrl+X</k> corta,
+<k>Delete</k> borra.</li>
+<li><b>Deshacer</b> (<k>Ctrl+Z</k>, también <m>Procesar ▸ Deshacer último proceso</m> mientras el libro es la ventana activa)
+anula el último cambio del libro — un valor escrito, un pegado, una fórmula, una columna, una fila, una hoja, una importación —;
+<b>Rehacer</b> (<k>Ctrl+Y</k>) lo vuelve a hacer.  Se guardan los 50 últimos cambios.</li>
+</ul>
+<h3>Fórmulas</h3>
+<p>Escriba una fórmula en la fila <b>F(x)=</b> de una columna, o use <i>Establecer valores de columna</i> (un doble clic pone una
+columna o una función en la fórmula): una expresión de las otras columnas por sus nombres cortos, calculada fila a fila —
+<code>A*2 + 1</code>, <code>sqrt(B^2 + C^2)</code>, <code>where(A &gt; 0, B, 0)</code>.  Puede usar el número de fila
+<code>i</code>, las funciones y constantes de los ajustes (<code>exp</code>, <code>ln</code>, <code>sin</code>,
+<code>erf</code>, <code>fermi</code>, <code>pi</code>, <code>kB</code>…) y funciones de columnas enteras, que también operan
+entre filas:</p>
+<ul>
+<li><code>diff(A)</code> cada fila menos la de arriba; <code>shift(A, 1)</code> la fila de arriba (−1: la de abajo);
+<code>cumsum(A)</code> la suma acumulada;</li>
+<li><code>deriv(B, A)</code> la derivada dB/dA (p. ej. dI/dV a partir de I y V); <code>integ(B, A)</code> la integral
+acumulada;</li>
+<li><code>mean(A)</code>, <code>sum(A)</code>, <code>std(A)</code> (de una muestra: n − 1), <code>median(A)</code>,
+<code>colmin(A)</code>, <code>colmax(A)</code>, <code>count(A)</code> en cada fila; <code>rand()</code>,
+<code>randn()</code> números aleatorios;</li>
+<li><code>rowmean(B, C)</code>, <code>rowsum</code>, <code>rowstd</code>, <code>rowmin</code>, <code>rowmax</code>,
+<code>rowcount</code>: a través de las columnas dadas, en cada fila (sin las celdas vacías).</li>
+</ul>
+<p>Una fórmula de otras columnas se queda con la columna (sus valores en azul): la columna se calcula de nuevo cada vez que ellas
+cambian.  Una fórmula de la propia columna (<code>B*2</code> en B) o con números aleatorios se aplica una sola vez.  Se rechazan las
+fórmulas que se usan entre sí en círculo; un valor escrito en una columna calculada le quita su fórmula.</p>
+<h3>Estadísticas</h3>
+<ul>
+<li><b>Estadísticas de columnas</b>: una nueva hoja "Statistics of Sheet1", una fila por cada columna seleccionada — su nombre,
+nombre largo y unidades, luego N (sus números), los valores que faltan, la media, la DE, el EE de la media (DE/√N), el mínimo, la
+mediana, el máximo, el rango y la suma.  Una tabla de valores: se calcula de nuevo al volver a hacerla.</li>
+<li><b>Estadísticas de filas</b> (dos columnas seleccionadas o más): columnas añadidas al final — Mean, SD, SE of mean, Minimum,
+Maximum y N de cada fila de las columnas seleccionadas — como fórmulas (<code>rowmean(B, C)</code>…), que siguen a los valores.
+SD es una columna de error Y justo después de Mean: al representar Mean, sus barras de error vienen con ella.</li>
+</ul>
+<h3>Hojas y archivos de texto</h3>
+<p>Las hojas son las pestañas bajo la tabla: <b>+</b> añade una; clic derecho en una pestaña para añadirla, duplicarla, renombrarla
+(también con doble clic) o eliminarla; arrastre una pestaña para moverla.  <b>Importar archivos de texto</b> lee archivos de números
+en columnas — CSV, separados por tabulaciones, puntos y comas o espacios, con punto o coma decimal, una cabecera de comentarios, una
+línea de nombres y otra de unidades —, una hoja por archivo, con su nombre (la hoja vacía de un libro nuevo se reemplaza).
+<b>Exportar la hoja como texto</b> escribe la hoja mostrada: un archivo CSV (comas) o un archivo .txt / .dat (tabulaciones); una
+primera línea con los nombres y las unidades de las columnas, y luego cada valor con todas sus cifras.</p>
+<h3>Combinar, bordes, colores, ordenar</h3>
+<ul>
+<li><b>Combinar celdas</b> (<k>Ctrl+R</k>, también clic derecho): las celdas seleccionadas se muestran como una sola — p. ej. un
+nombre largo sobre dos columnas; se conserva el valor de la primera celda y las demás se vacían (se pregunta antes).  Sobre
+celdas combinadas, las separa de nuevo.</li>
+<li><b>Bordes</b> (un botón con una lista, <i>Todos los bordes</i> en él): al principio se dibujan todas las líneas entre las
+celdas; <i>Borrar bordes</i> omite las líneas de las celdas seleccionadas, y <i>Borde izquierdo</i>, <i>superior</i>,
+<i>derecho</i>, <i>inferior</i>, <i>Bordes del contorno</i>, los interiores y los horizontales o verticales vuelven a dibujar
+esas líneas — p. ej. Borrar bordes y luego Bordes del contorno: un solo recuadro alrededor de un bloque de celdas.</li>
+<li><b>Color de relleno</b>: las celdas seleccionadas se rellenan con el color del botón (el último elegido), con un color
+pálido de su lista o con uno elegido (<i>Elegir el color de relleno</i>); <i>Sin relleno</i> lo quita.</li>
+<li><b>Ordenar</b> (una lista): <i>Ordenar la hoja de forma ascendente</i> / <i>descendente</i> pone las filas en el orden de la
+columna seleccionada, con todas las columnas moviéndose con ellas; <i>Ordenar las columnas</i> ordena cada columna
+seleccionada por separado; <i>Ordenar las filas seleccionadas</i> ordena las filas de las celdas seleccionadas según su
+primera columna (la de la celda actual), dejando las demás columnas como están; <i>Ordenación personalizada</i> ordena las
+filas según hasta tres columnas, cada una ascendente o descendente.  Los números van antes que los textos en orden
+ascendente, los textos antes que los números en orden descendente, las celdas vacías al final; los valores iguales
+conservan su orden.  Las columnas con fórmula se calculan de nuevo tras ordenar (ordenadas por separado, quedan como
+están).</li>
+</ul>
+<p>Las celdas combinadas, las líneas y los colores pertenecen a los lugares de la tabla: ordenar mueve los valores, no su
+aspecto; insertar o eliminar filas y columnas lo desplaza.  Se guardan con el libro (sesiones), y Deshacer los
+revierte.</p>
+<h3>Representar</h3>
+<ul>
+<li>Seleccione las columnas Y (clic en sus encabezados; <k>Ctrl</k> o <k>Shift</k> para más), luego un gráfico de la <b>barra de
+herramientas del libro de datos</b>: <b>Gráfico XY</b> (líneas), <b>Gráfico de dispersión</b> (símbolos), <b>Gráfico de líneas y
+símbolos</b> o <b>Gráfico de columnas</b> (también clic derecho ▸ <i>Representar</i>).  Se abre una ventana de curvas, cada columna Y
+frente a su columna X, con todas las curvas mostradas.  Con celdas de algunas filas seleccionadas: solo esas filas.</li>
+<li>Una <b>columna de error Y</b> justo después de una columna Y (Establecer como ▸ Error de Y) da sus <b>barras de error</b> (± sus
+valores, en las unidades de la columna Y salvo que tenga las suyas).  Se dibujan mientras la curva se muestra tal como se midió (sin
+procesamiento de curvas ni normalización), y se ajustan como todo el aspecto del gráfico en la Configuración de dibujo de curvas
+("± sus propios errores").</li>
+<li>Sin ninguna columna Y seleccionada, o con <i>Elegir las columnas a representar</i>, una ventana pide el tipo de gráfico, la columna
+X (o los números de fila), las columnas Y y las filas.</li>
+<li>Al revés: <b>Enviar al libro de datos</b> (barra de herramientas de curvas) pone las curvas del gráfico pulsado en último lugar,
+tal como se representan, en un libro de datos — una nueva hoja del libro usado en último lugar, o un libro nuevo: una columna X y
+una columna Y por curva, con sus nombres y unidades.</li>
+</ul>
+<h3>Varias curvas, paneles, histogramas</h3>
+<p>Los demás gráficos de la barra de herramientas toman las columnas seleccionadas de la misma manera.  Cada uno abre una ventana de
+curvas (o de paneles) con el aspecto de su tipo en su Configuración de dibujo de curvas, que se cambia como en cualquier gráfico.</p>
+<ul>
+<li><b>Doble Y</b>: la primera columna Y frente al eje izquierdo, las demás frente a un segundo eje a la derecha, con su propia
+escala (dos columnas Y o más).</li>
+<li><b>Cascada</b> (y su lista): cada curva desplazada a la derecha y hacia arriba respecto a la anterior.  <b>Cascada Y: mapa de
+colores</b> colorea cada curva a lo largo de sus valores con una paleta; <b>Cascada Z: mapa de colores</b> da a cada curva su propio
+color de la paleta, de la primera curva a la última.  <b>Líneas apiladas con desplazamiento en Y</b>: cada curva desplazada hacia
+arriba la altura de la más alta, de modo que nunca se superponen.  (Configuración de dibujo de curvas ▸ Color y configuración general:
+<i>Gráfico en cascada</i> y <i>Curvas coloreadas con una paleta</i>.)</li>
+<li><b>2 paneles verticales</b>, <b>2 paneles horizontales</b>, <b>4 paneles</b>, <b>9 paneles</b>: una ventana de paneles, una curva
+en cada uno, en orden (más curvas que paneles: repartidas en orden).  <b>Apilar</b> pide las filas y columnas de paneles; una sola
+columna de paneles puede compartir su eje X — sin espacios entre ellos, los números y el título de X en el más bajo, los paneles
+moviéndose juntos.  Un clic elige un panel: la Configuración de dibujo de curvas, Medir… actúan sobre él.  <m>Edición ▸ Copiar</m> y
+<m>Archivo ▸ Guardar como</m> toman los paneles juntos, como imágenes o gráficos vectoriales.</li>
+<li><b>Histograma</b> (y su lista) cuenta los valores de cada columna seleccionada, en intervalos compartidos por las columnas:
+<b>Histograma + alfombra</b> añade una marca bajo las barras en cada valor; <b>Histograma + probabilidades</b>, el porcentaje acumulado
+frente a un segundo eje; <b>Histograma de varios paneles</b> da a cada columna su panel; <b>Distribución</b> dibuja la curva normal de
+la media y la desviación estándar de la columna sobre sus barras; <b>Distribución + alfombra</b>, las curvas y las alfombras sin
+barras; <b>Histograma con etiquetas</b> escribe cada recuento encima de su barra; <b>Histogramas apilados</b> pone las barras de cada
+columna encima de las de las columnas anteriores; <b>Pirámide de población</b> dibuja los histogramas de dos columnas a la izquierda y
+a la derecha de un eje vertical de sus valores.  Las barras de varias columnas se dibujan unas sobre otras, semitransparentes.</li>
+</ul>
+<how>
+<p><b>Histogramas</b>: el ancho de los intervalos es un número redondo (1, 2, 2,5 o 5 veces una potencia de diez) cercano a
+2 × IQR / N<sup>1/3</sup> — el rango intercuartílico de todos los valores; cuando los cuartiles coinciden, su rango /
+(log<sub>2</sub> N + 1) —, con los bordes en sus múltiplos (200 intervalos como máximo); un valor sobre un borde cuenta en el
+intervalo de arriba.  La curva normal es N × ancho del intervalo × la densidad de su media y su desviación estándar (de una
+muestra).  Las barras, alfombras y etiquetas son curvas de la ventana dibujadas así: Configuración de dibujo de curvas ▸ Curvas ▸
+<i>Dibujada como</i> y <i>Escribir sus valores</i>, el ancho de las barras en Configuración general; el eje de recuentos de una
+pirámide se numera sin signo (Configuración de escala y ejes ▸ Notación ▸ <i>Sin su signo</i>).</p>
+<p><b>Cascadas</b>: las curvas se desplazan en total alrededor de un 30 % de su anchura hacia la derecha y el doble de la altura de
+la más alta hacia arriba; las líneas apiladas, 1,1 veces esa altura cada una.</p>
+<p><b>La X de una curva</b>: la columna X seleccionada con las columnas Y; si no, la columna X más cercana a la izquierda de la Y; si
+no, la primera columna X de la hoja; si no, los números de fila.  Se omiten las filas sin valor de X, y las celdas vacías antes del
+primer valor de una curva y después del último; una celda vacía entre ellos es un hueco en la curva.</p>
+<p><b>Unidades</b>: las curvas toman los valores en unidades SI, como todas las ventanas del programa — una columna en mV se
+representa en voltios, en nm en metros, en pA en amperios, y los ejes se numeran luego en la unidad que les convenga.  Las unidades
+que el programa no conoce se mantienen tal cual.  Las curvas frente a columnas X en unidades diferentes se abren en ventanas
+separadas.</p>
+</how>
+<example title="dI/dV a partir de un barrido escrito">
+<p>Pegue el voltaje (mV) y la corriente (pA) en A y B, con sus nombres encima; añada una columna y escriba
+<code>deriv(B, A)</code> en su fila F(x)=: C es dI/dV en pA/mV (nS: escríbalo en sus Unidades).  Seleccione B y C, luego Gráfico XY:
+ambas curvas frente al voltaje, en una sola ventana.</p>
+</example>
+<note>Los libros de datos se guardan con las sesiones (<m>Archivo ▸ Sesión ▸ Guardar</m>), cada uno en su propio archivo en la
+carpeta de la sesión.  Con <i>Preguntar antes de descartar</i> (Configuración), cerrar un libro que contiene valores pregunta
+primero.</note>
+"""),
     'windows.arrange': (
         '27faa80e08',
         'Organizar las ventanas',

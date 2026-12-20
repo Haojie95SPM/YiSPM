@@ -417,7 +417,7 @@ puts the look back, <i>OK to all</i> gives it to every graph, <i>Default</i> sho
 <h3>Colour &amp; general settings</h3>
 <p>Colours of background, frame, titles, grid and numbers — each on <i>Auto</i> at first: the program's, light or dark with
 the theme (<i>Default colours</i>: all on Auto again; <i>Print colours</i>: black on white); lines / circles /
-lines and circles / bars; the <b>waterfall</b>: each curve moved from the one before by a step along X and / or Y
+lines and circles / bars (their <b>width</b>, in % of the spacing of the points: 100 % for touching bars); the <b>waterfall</b>: each curve moved from the one before by a step along X and / or Y
 (typed with its unit, e.g. <i>0.5 nA</i>) — stacked spectra.  <b>Curves coloured by a palette</b> — any palette of the
 palette folder (as in <i>Palette setting</i>), reversed or not: <i>one colour per curve</i>, from the palette's low end
 to its high end in the curves' order (e.g. spectra along a line, from blue to red), or <i>each point coloured by its
@@ -432,13 +432,16 @@ and comes back with <i>Off</i>.</p>
 <p>For each curve (<i>Same for all curves</i> copies the settings but the colour and name): shown, colour, line style,
 width, opacity; <i>Straight</i>, <b>Spline</b> or <b>Steps</b>; its <b>Y axis</b> — <i>Left</i> or <i>Right</i> (a second
 Y axis with its own scale, e.g. dI/dV next to the current); <b>symbols</b> (circle, square, triangles, diamond…; size;
-hollow) on every n-th point; <b>error bars</b> — ± a value, ± a percentage or ± another curve of the graph (e.g. a
-standard deviation) with caps; the <b>area under the curve filled</b>; X and Y offsets.</p>
+hollow) on every n-th point; <b>error bars</b> — ± a value, ± a percentage, ± another curve of the graph (e.g. a
+standard deviation) or ± its own errors (a data book's Y error column: [[windows.data-book]]) with caps; the <b>area under the curve filled</b>; X and Y offsets; its own <b>plot type</b> (<i>Drawn as</i>: as the graph,
+line, symbols, line + symbols, bars, horizontal bars, or a rug — a tick up from each point —, as a data book's
+histograms use them: [[windows.data-book]]) and its values written at its points (<i>Write its values</i>).</p>
 <h3>Scale &amp; axis settings</h3>
 <p>For each axis: shown, numbers, ticks, zero marker; its <b>title</b> (renamed, HTML and the B, I, U, X₂, X², Ω
 buttons; <i>Restore original</i>); its <b>unit</b> — the prefix of its numbers, at first the one the axis shows (another
 can be chosen: nS instead of pS) and kept whatever range is chosen: a range of 0.8 mV stays in mV, not 800 µV — or,
-for arbitrary units — written <i>a. u.</i> —, none or your own text); line and tick widths, tick length, minor ticks, ticks in / out; notation and precision; the range —
+for arbitrary units — written <i>a. u.</i> —, none or your own text); line and tick widths, tick length, minor ticks, ticks in / out; notation and precision (numbers <i>without their sign</i>, e.g. on both sides of a population
+pyramid); the range —
 <i>Max-Min</i>, <i>Auto</i> (round values, ending on ticks) or <i>User</i> — linear or <b>Log10</b>, <b>reversed</b>; the
 numbered ticks — <i>Automatic</i>, <b>First tick + step</b> (e.g. 50 mV then every 100 mV) or <b>Custom positions</b>
 (e.g. <i>-300, -150, 0, 150, 300</i>).  Values are typed in the units the graph shows (e.g. nS, mV), or with a unit

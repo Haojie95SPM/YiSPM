@@ -356,7 +356,7 @@ class ToolBarTests(_MainBase):
         def arrange():
             dialog = main._last_toolbars_dialog
             tabs = [dialog.tabs.tabText(k) for k in range(dialog.tabs.count())]
-            self.assertEqual(tabs, ["Image tool bar", "Curve tool bar", "Main tool bar"])
+            self.assertEqual(tabs, ["Image tool bar", "Curve tool bar", "Data book tool bar", "Main tool bar"])
             self.assertEqual(dialog.tabs.currentIndex(), 0)                              # (opens on the Image tools)
             tree = dialog.trees["Main tool bar"]
             files = tree.topLevelItem(0)
